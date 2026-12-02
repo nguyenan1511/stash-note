@@ -62,6 +62,9 @@ export function autoClean(content: string, sourceTitle = ""): CleanGroup[] {
     b.lines.push(line);
   };
 
+  // colour-block markers (::: yellow … :::) are layout only
+  content = content.replace(/^:::[^\n]*\n?/gm, "");
+
   // 1) fenced code blocks go to Code as-is
   const fences = content.match(FENCE) ?? [];
   for (const f of fences) {

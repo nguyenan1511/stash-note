@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import {
-  ChevronLeft, Copy, Download, ExternalLink, Eye, EyeOff, Folder, Sparkles, Users, ImagePlus, KeyRound, Lock, LockOpen, Pencil, Pin, PinOff, SquarePen, Trash2, Type,
+  Blocks, ChevronLeft, Copy, Download, ExternalLink, Eye, EyeOff, Folder, Rows3, Sparkles, SquareDashed, Users, ImagePlus, KeyRound, Lock, LockOpen, Pencil, Pin, PinOff, SquarePen, Trash2, Type,
 } from "lucide-react";
 import { Button, MenuItem, Popover } from "../ui/primitives";
 import { useCopy } from "../ui/toast";
@@ -12,7 +12,7 @@ import { ToolButton } from "./note-list";
 import { longDate, noteTitle, type NoteRef } from "./model";
 import { isUrlLike, safeHref } from "@/lib/parse";
 import { Favicon, useLinkMeta } from "../link-meta";
-import { LiveEditor } from "./live-editor";
+import { LiveEditor, blockCommand } from "./live-editor";
 import { secretKind, type Item, type VaultEntry } from "@/lib/api";
 
 type Props = {
@@ -36,7 +36,13 @@ export function NoteDetail(p: Props) {
   const { lock } = useVault();
   const fileRef = useRef<HTMLInputElement>(null);
   const [formatMenu, setFormatMenu] = useState(false);
+  const [blockMenu, setBlockMenu] = useState(false);
   const item = note?.kind === "item" ? note.item : null;
+  // Each note opens at its top (otherwise it inherits the previous note's scroll offset).
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    scrollRef.current?.scrollTo({ top: 0 });
+  }, [note?.id]);
   const href = item?.type === "link" ? safeHref(item.content) : null;
 
   return (
@@ -65,6 +71,22 @@ export function NoteDetail(p: Props) {
                 <Popover open={formatMenu} onClose={() => setFormatMenu(false)} className="right-0 top-10 w-44">
                   <MenuItem checked={item.type !== "code"} onClick={() => { setFormatMenu(false); p.onSave(item, { type: isUrlLike(item.content.trim()) ? "link" : "text" }); }}>Body text</MenuItem>
                   <MenuItem checked={item.type === "code"} onClick={() => { setFormatMenu(false); p.onSave(item, { type: "code" }); }}>Monospaced</MenuItem>
+                </Popover>
+              </div>
+            )}
+            {item && (item.type === "text" || item.type === "link") && (
+              <div className="relative">
+                <ToolButton label="Colour blocks" onClick={() => setBlockMenu((m) => !m)} active={/^:::\s*\S/m.test(item.content)}>
+                  <Blocks size={17} />
+                </ToolButton>
+                <Popover open={blockMenu} onClose={() => setBlockMenu(false)} className="right-0 top-10 w-64">
+                  <MenuItem icon={SquareDashed} onClick={() => { setBlockMenu(false); blockCommand("wrap"); }}>
+                    <span className="flex w-full items-center justify-between">Wrap paragraph in block <kbd className="text-[11px] text-faint">⌘⇧B</kbd></span>
+                  </MenuItem>
+                  <MenuItem icon={Rows3} onClick={() => { setBlockMenu(false); blockCommand("split"); }}>
+                    Split note into colour blocks
+                  </MenuItem>
+                  <p className="px-2.5 pb-1.5 pt-1 text-[11.5px] leading-snug text-faint">Hover a block to change its background or text colour.</p>
                 </Popover>
               </div>
             )}
@@ -119,7 +141,7 @@ export function NoteDetail(p: Props) {
       </div>
 
       {/* Body */}
-      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
+      <div ref={scrollRef} className="scroll-thin min-h-0 flex-1 overflow-y-auto [overflow-anchor:none]">
         {!note ? (
           <div className="grid h-full place-items-center p-10 text-center text-[15px] text-faint">
             <div>

@@ -2,13 +2,15 @@
 
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import { Check, ChevronDown, Code2, Copy, ExternalLink, MoreHorizontal, Search, Trash2 } from "lucide-react";
+import { Check, ChevronDown, Code2, Copy, ExternalLink, MoreHorizontal, Palette, Search, Trash2 } from "lucide-react";
 import { useCopy } from "../ui/toast";
 import { Favicon, hostOf, useLinkMeta } from "../link-meta";
 import { tokenize } from "@/lib/links";
 import {
   CODE_THEMES, LANG_MENU, detectCodeParagraph, langDisplay, setCodeTheme, useCodeTheme, useThemeInfo, useTokens, type CodeTheme, type Lang, type ThemeInfo, type Token,
 } from "@/lib/shiki";
+import { AUTO_ORDER, BLOCK_COLORS, COLOR_BLOCK, PALETTE, headerFor, parseHeader, type BlockStyle } from "@/lib/blocks";
+import { useAppDark } from "@/lib/shiki";
 
 /**
  * Live editor: a transparent <textarea> over a character-for-character "backdrop" that renders the same text
@@ -27,12 +29,46 @@ const FENCE = /```([\w+#.-]*)[^\S\n]*\n([\s\S]*?)```[^\S\n]*(\n|$)/g;
 
 type Fence = { kind: "fence"; open: string; body: string; close: string; lang: string; key: number; start: number; end: number };
 type Auto = { kind: "auto"; code: string; trailing: string; lang: Lang; key: number; start: number; end: number };
-type Piece = { kind: "text"; text: string } | Fence | Auto;
+type Text = { kind: "text"; text: string; start: number };
+type Code = Fence | Auto;
+/** Colour block: `::: yellow text-red` … `:::`, holding its own text / code pieces. */
+type Color = { kind: "color"; open: string; close: string; inner: (Text | Code)[]; style: BlockStyle; key: number; start: number; end: number };
+type Piece = Text | Code | Color;
 
-/** Split into text, fenced blocks (at line starts) and auto-detected code paragraphs. */
+/** Top level: colour blocks first, then fences / auto code / text inside and between them. */
 function split(value: string): Piece[] {
+  const counter = { n: 0 };
   const out: Piece[] = [];
-  let n = 0;
+  let last = 0;
+  for (const m of value.matchAll(COLOR_BLOCK)) {
+    const start = m.index ?? 0;
+    if (start > last) out.push(...splitCode(value.slice(last, start), last, counter));
+    const openLen = m[0].indexOf("\n") + 1;
+    const closeIdx = m[0].lastIndexOf(":::");
+    const close = m[0].slice(closeIdx);
+    const end = start + m[0].length;
+    out.push({
+      kind: "color",
+      open: m[0].slice(0, openLen),
+      close,
+      inner: splitCode(m[0].slice(openLen, closeIdx), start + openLen, counter),
+      style: parseHeader(m[1] ?? ""),
+      key: counter.n++,
+      start,
+      end,
+    });
+    last = end;
+  }
+  if (last < value.length) out.push(...splitCode(value.slice(last), last, counter));
+  return out;
+}
+
+/** Code-bearing pieces anywhere (top level or inside colour blocks). */
+const codePieces = (pieces: Piece[]): Code[] => pieces.flatMap((p) => (p.kind === "color" ? p.inner.filter((x): x is Code => x.kind !== "text") : p.kind === "text" ? [] : [p]));
+
+/** Split into text, fenced blocks (at line starts) and auto-detected code paragraphs. Offsets are absolute. */
+function splitCode(value: string, offset: number, counter: { n: number }): (Text | Code)[] {
+  const out: (Text | Code)[] = [];
   const pushText = (text: string, base: number) => {
     // Paragraphs = runs of non-blank lines (linear scan). A code-looking paragraph becomes an "auto" block.
     const paras: { start: number; text: string }[] = [];
@@ -59,24 +95,24 @@ function split(value: string): Piece[] {
       const lang = detectCodeParagraph(para);
       if (!lang) continue;
       const trailing = text[pStart + para.length] === "\n" ? "\n" : "";
-      if (pStart > cursor) out.push({ kind: "text", text: text.slice(cursor, pStart) });
-      out.push({ kind: "auto", code: para, trailing, lang, key: n++, start: base + pStart, end: base + pStart + para.length + trailing.length });
+      if (pStart > cursor) out.push({ kind: "text", text: text.slice(cursor, pStart), start: base + cursor });
+      out.push({ kind: "auto", code: para, trailing, lang, key: counter.n++, start: base + pStart, end: base + pStart + para.length + trailing.length });
       cursor = pStart + para.length + trailing.length;
     }
-    if (cursor < text.length) out.push({ kind: "text", text: text.slice(cursor) });
+    if (cursor < text.length) out.push({ kind: "text", text: text.slice(cursor), start: base + cursor });
   };
 
   let last = 0;
   for (const m of value.matchAll(FENCE)) {
     const start = m.index ?? 0;
     if (start > 0 && value[start - 1] !== "\n") continue;
-    if (start > last) pushText(value.slice(last, start), last);
+    if (start > last) pushText(value.slice(last, start), offset + last);
     const openLen = m[0].indexOf("\n") + 1;
     const closeIdx = m[0].lastIndexOf("```");
-    out.push({ kind: "fence", open: m[0].slice(0, openLen), body: m[0].slice(openLen, closeIdx), close: m[0].slice(closeIdx), lang: m[1] ?? "", key: n++, start, end: start + m[0].length });
+    out.push({ kind: "fence", open: m[0].slice(0, openLen), body: m[0].slice(openLen, closeIdx), close: m[0].slice(closeIdx), lang: m[1] ?? "", key: counter.n++, start: offset + start, end: offset + start + m[0].length });
     last = start + m[0].length;
   }
-  if (last < value.length) pushText(value.slice(last), last);
+  if (last < value.length) pushText(value.slice(last), offset + last);
   return out;
 }
 
@@ -169,6 +205,44 @@ function AutoLayer({ p, theme }: { p: Auto; theme: ThemeInfo }) {
   );
 }
 
+/**
+ * Colour block: soft background card (or none) + text colour. Like fenced code, the `::: …` and closing `:::`
+ * lines act as top/bottom padding and only show their raw text while the caret is on one of them.
+ */
+function ColorLayer({ p, showRaw, dark, rawFence, theme }: { p: Color; showRaw: boolean; dark: boolean; rawFence: number | null; theme: ThemeInfo }) {
+  const bg = p.style.bg ? PALETTE[p.style.bg].bg[dark ? 1 : 0] : null;
+  const fg = p.style.text ? PALETTE[p.style.text].text[dark ? 1 : 0] : undefined;
+  const raw = showRaw ? "color-mix(in srgb, currentColor 40%, transparent)" : "transparent";
+  return (
+    <span data-colb={p.key} className="relative isolate -mx-4 block px-4" style={{ color: fg }}>
+      <span
+        aria-hidden
+        className="absolute inset-x-0 bottom-[3px] top-[3px] -z-10 rounded-[10px]"
+        style={bg ? { background: bg } : { boxShadow: `inset 3px 0 0 ${fg ?? "currentColor"}`, opacity: 0.5 }}
+      />
+      <span style={{ color: raw }}>{p.open}</span>
+      <Pieces pieces={p.inner} rawFence={rawFence} theme={theme} />
+      <span style={{ color: raw }}>{p.close}</span>
+    </span>
+  );
+}
+
+function Pieces({ pieces, rawFence, theme }: { pieces: (Text | Code)[]; rawFence: number | null; theme: ThemeInfo }) {
+  return (
+    <>
+      {pieces.map((p) =>
+        p.kind === "fence" ? (
+          <FenceLayer key={`f${p.key}`} p={p} showRaw={rawFence === p.key} theme={theme} />
+        ) : p.kind === "auto" ? (
+          <AutoLayer key={`a${p.key}`} p={p} theme={theme} />
+        ) : (
+          <InlineLayer key={`t${p.start}`} text={p.text} />
+        ),
+      )}
+    </>
+  );
+}
+
 type Props = {
   value: string;
   onChange: (v: string) => void;
@@ -183,6 +257,10 @@ type Props = {
 };
 
 type BlockChrome = { key: number; top: number; height: number; label: string; code: string; fenced: boolean };
+type ColorChrome = { key: number; top: number; height: number; style: BlockStyle };
+
+/** Ask the visible editor to wrap the current paragraph / selection, or split the whole note into blocks. */
+export const blockCommand = (mode: "wrap" | "split") => window.dispatchEvent(new CustomEvent("stash:block", { detail: mode }));
 
 export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEditor({ value, onChange, onKeyDown, onPaste, placeholder, autoFocus, wholeCode, readOnly }, ref) {
   const taRef = useRef<HTMLTextAreaElement>(null);
@@ -192,6 +270,12 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
   const copy = useCopy();
   const theme = useThemeInfo();
   const [blocks, setBlocks] = useState<BlockChrome[]>([]);
+  const [colors, setColors] = useState<ColorChrome[]>([]);
+  const [hoverColor, setHoverColor] = useState<number | null>(null);
+  const [activeColor, setActiveColor] = useState<number | null>(null);
+  const [rawColor, setRawColor] = useState<number | null>(null);
+  const [colorMenu, setColorMenu] = useState<number | null>(null);
+  const dark = useAppDark();
   const [hover, setHover] = useState<{ href: string; left: number; top: number } | null>(null);
   const [hoverBlock, setHoverBlock] = useState<number | null>(null);
   const [activeBlock, setActiveBlock] = useState<number | null>(null);
@@ -212,11 +296,16 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
       if (document.activeElement !== el) {
         setActiveBlock(null);
         setRawFence(null);
+        setActiveColor(null);
+        setRawColor(null);
         return;
       }
       const at = el.selectionStart;
-      const hit = piecesRef.current.find(
-        (x): x is Fence | Auto => x.kind !== "text" && at >= x.start && at <= x.end - (x.kind === "fence" ? (x.close.endsWith("\n") ? 1 : 0) : x.trailing.length),
+      const col = piecesRef.current.find((x): x is Color => x.kind === "color" && at >= x.start && at <= x.end - (x.close.endsWith("\n") ? 1 : 0));
+      setActiveColor(col ? col.key : null);
+      setRawColor(col && (at < col.start + col.open.length || at >= col.end - col.close.length) ? col.key : null);
+      const hit = codePieces(piecesRef.current).find(
+        (x) => at >= x.start && at <= x.end - (x.kind === "fence" ? (x.close.endsWith("\n") ? 1 : 0) : x.trailing.length),
       );
       setActiveBlock(hit ? hit.key : null);
       const onFenceLine = !!hit && hit.kind === "fence" && (at < hit.start + hit.open.length || at >= hit.end - hit.close.length);
@@ -232,19 +321,21 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
     };
   }, [wholeCode, theme.fg]);
 
-  useLayoutEffect(() => {
-    const el = taRef.current;
-    if (!el) return;
-    el.style.height = "0px";
-    el.style.height = el.scrollHeight + "px";
-  }, [value]);
-
   const measure = useCallback(() => {
     const wrap = wrapRef.current;
     const back = backRef.current;
     if (!wrap || !back) return;
     const W = wrap.getBoundingClientRect();
-    const byKey = new Map(piecesRef.current.filter((x): x is Fence | Auto => x.kind !== "text").map((x) => [String(x.key), x]));
+    const byKey = new Map(codePieces(piecesRef.current).map((x) => [String(x.key), x]));
+    const colorByKey = new Map(piecesRef.current.filter((x): x is Color => x.kind === "color").map((x) => [String(x.key), x]));
+    setColors(
+      [...back.querySelectorAll<HTMLElement>("[data-colb]")].flatMap((el) => {
+        const p = colorByKey.get(el.dataset.colb ?? "");
+        if (!p) return [];
+        const r = el.getBoundingClientRect();
+        return [{ key: p.key, top: r.top - W.top, height: r.height, style: p.style }];
+      }),
+    );
     setBlocks(
       [...back.querySelectorAll<HTMLElement>("[data-cb]")].flatMap((el) => {
         const p = byKey.get(el.dataset.cb ?? "");
@@ -305,7 +396,85 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
     }
     el.setSelectionRange(caret, caret);
   };
-  const pieceByKey = (key: number) => piecesRef.current.find((x): x is Fence | Auto => x.kind !== "text" && x.key === key);
+  const pieceByKey = (key: number) => codePieces(piecesRef.current).find((x) => x.key === key);
+  const colorByKey = (key: number) => piecesRef.current.find((x): x is Color => x.kind === "color" && x.key === key);
+  const setBlockStyle = (key: number, style: BlockStyle) => {
+    const p = colorByKey(key);
+    if (!p) return;
+    applyEdits([{ from: p.start, to: p.start + p.open.length - 1, text: headerFor(style) }]);
+  };
+  const removeColor = (key: number) => {
+    const p = colorByKey(key);
+    if (!p) return;
+    const closeStart = p.end - p.close.length;
+    // Drop the closing line (and the newline before it) and the opening line.
+    applyEdits([
+      { from: p.start, to: p.start + p.open.length, text: "" },
+      { from: closeStart > p.start + p.open.length ? closeStart - 1 : closeStart, to: p.end - (p.close.endsWith("\n") ? 1 : 0), text: "" },
+    ]);
+  };
+
+  /** Wrap the selection (whole lines) or the paragraph under the caret; or every section of the note. */
+  const runBlockCommand = (mode: "wrap" | "split") => {
+    const el = taRef.current;
+    if (!el || readOnly || wholeCode || !el.getClientRects().length) return;
+    const v = el.value;
+    const used = piecesRef.current.filter((x) => x.kind === "color").length;
+    if (mode === "wrap") {
+      let a = el.selectionStart;
+      let b = el.selectionEnd;
+      if (piecesRef.current.some((x) => x.kind === "color" && a >= x.start && a < x.end)) return;
+      if (a === b) {
+        // paragraph = surrounding non-blank lines
+        const lines = v.split("\n");
+        let pos = 0;
+        let li = 0;
+        for (; li < lines.length; li++) {
+          if (a <= pos + lines[li].length) break;
+          pos += lines[li].length + 1;
+        }
+        let s0 = li;
+        let e0 = li;
+        while (s0 > 0 && lines[s0 - 1].trim() && lines[s0].trim()) s0--;
+        while (e0 < lines.length - 1 && lines[e0 + 1].trim() && lines[e0].trim()) e0++;
+        a = lines.slice(0, s0).reduce((n, l) => n + l.length + 1, 0);
+        b = lines.slice(0, e0 + 1).reduce((n, l) => n + l.length + 1, 0) - 1;
+      } else {
+        a = v.lastIndexOf("\n", a - 1) + 1;
+        const nl = v.indexOf("\n", b > a && v[b - 1] === "\n" ? b - 1 : b);
+        b = nl === -1 ? v.length : nl;
+      }
+      const color = AUTO_ORDER[used % AUTO_ORDER.length];
+      applyEdits([
+        { from: b, to: b, text: "\n:::" },
+        { from: a, to: a, text: `::: ${color}\n` },
+      ]);
+      return;
+    }
+    // split: every paragraph of top-level text becomes a block (a short "Heading:" line sticks to what follows)
+    const edits: { from: number; to: number; text: string }[] = [];
+    let i = used;
+    for (const p of piecesRef.current) {
+      if (p.kind !== "text") continue;
+      const re = /[^\n]*\S[^\n]*(?:\n[^\n]*\S[^\n]*)*/g;
+      const paras = [...p.text.matchAll(re)].map((m) => ({ from: p.start + (m.index ?? 0), to: p.start + (m.index ?? 0) + m[0].length, text: m[0] }));
+      for (let k = 0; k < paras.length; k++) {
+        const from = paras[k].from;
+        let to = paras[k].to;
+        const t = paras[k].text.trim();
+        if (!t.includes("\n") && t.length <= 40 && /:$|^[A-Z0-9][A-Z0-9 _&/-]+$/.test(t) && paras[k + 1]) to = paras[++k].to;
+        edits.push({ from: to, to, text: "\n:::" }, { from, to: from, text: `::: ${AUTO_ORDER[i++ % AUTO_ORDER.length]}\n` });
+      }
+    }
+    if (edits.length) applyEdits(edits);
+  };
+  const runRef = useRef(runBlockCommand);
+  runRef.current = runBlockCommand;
+  useEffect(() => {
+    const on = (e: Event) => runRef.current((e as CustomEvent).detail);
+    window.addEventListener("stash:block", on);
+    return () => window.removeEventListener("stash:block", on);
+  }, []);
   const setLang = (key: number, tag: string) => {
     const p = pieceByKey(key);
     if (!p) return;
@@ -332,6 +501,8 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
         const y = e.clientY - W.top;
         const b = blocks.find((x) => y >= x.top - (x.fenced ? 0 : 34) && y <= x.top + x.height);
         setHoverBlock(b ? b.key : null);
+        const c = colors.find((x) => y >= x.top && y <= x.top + x.height);
+        setHoverColor(c ? c.key : null);
         const hit = linkAt(e.clientX, e.clientY);
         if (taRef.current) taRef.current.style.cursor = hit && (e.metaKey || e.ctrlKey) ? "pointer" : "text";
         if (!hit) return scheduleHide();
@@ -350,25 +521,25 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
       onMouseLeave={() => {
         scheduleHide();
         setHoverBlock(null);
+        setHoverColor(null);
       }}
     >
-      {/* Styled backdrop */}
+      {/* Styled backdrop — in normal flow, so it sets the editor's height (same text, same wrapping as the
+          textarea). No "height: 0 → scrollHeight" autosize, which made the page jump on every keystroke. */}
       <div
         ref={backRef}
         aria-hidden
-        className={clsx(TYPO, "pointer-events-none absolute inset-0 select-none text-fg", wholeCode && "-mx-4 rounded-[10px] px-4")}
+        className={clsx(TYPO, "pointer-events-none relative select-none text-fg", wholeCode && "-mx-4 rounded-[10px] px-4")}
         style={wholeCode ? { background: theme.bg } : undefined}
       >
         {wholeCode ? (
           <CodeText code={value} lang="" fg={theme.fg} />
         ) : (
-          pieces.map((p, i) =>
-            p.kind === "fence" ? (
-              <FenceLayer key={`f${p.key}`} p={p} showRaw={rawFence === p.key} theme={theme} />
-            ) : p.kind === "auto" ? (
-              <AutoLayer key={`a${p.key}`} p={p} theme={theme} />
+          pieces.map((p) =>
+            p.kind === "color" ? (
+              <ColorLayer key={`c${p.key}`} p={p} showRaw={rawColor === p.key} dark={dark} rawFence={rawFence} theme={theme} />
             ) : (
-              <InlineLayer key={i} text={p.text} />
+              <Pieces key={`p${p.kind}${p.start}`} pieces={[p]} rawFence={rawFence} theme={theme} />
             ),
           )
         )}
@@ -384,7 +555,14 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
         spellCheck={false}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}
-        onKeyDown={onKeyDown}
+        onKeyDown={(e) => {
+          if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "b") {
+            e.preventDefault();
+            runBlockCommand("wrap");
+            return;
+          }
+          onKeyDown?.(e);
+        }}
         onPaste={onPaste}
         onMouseDown={(e) => {
           if (!(e.metaKey || e.ctrlKey)) return;
@@ -396,7 +574,7 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
         }}
         className={clsx(
           TYPO,
-          "relative block w-full resize-none overflow-hidden bg-transparent p-0 text-transparent caret-fg outline-none placeholder:font-sans placeholder:text-fg/25 selection:bg-[#2563eb]/25 selection:text-transparent",
+          "absolute inset-0 block h-full w-full resize-none overflow-hidden bg-transparent p-0 text-transparent caret-fg outline-none placeholder:font-sans placeholder:text-fg/25 selection:bg-[#2563eb]/25 selection:text-transparent",
         )}
         style={{ WebkitTextFillColor: "transparent" }}
       />
@@ -429,6 +607,30 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
           />
         );
       })}
+
+      {!readOnly &&
+        colors.map((c) => {
+          const open = colorMenu === c.key;
+          if (!(hoverColor === c.key || activeColor === c.key || open)) return null;
+          return (
+            <ColorToolbar
+              key={`ct${c.key}`}
+              block={c}
+              dark={dark}
+              open={open}
+              onOpen={(o) => setColorMenu(o ? c.key : null)}
+              onPick={(style) => {
+                taRef.current?.focus();
+                setTimeout(() => setBlockStyle(c.key, style), 0);
+              }}
+              onRemove={() => {
+                setColorMenu(null);
+                taRef.current?.focus();
+                setTimeout(() => removeColor(c.key), 0);
+              }}
+            />
+          );
+        })}
 
       {hover && <LinkCard href={hover.href} style={{ left: hover.left, top: hover.top }} onEnter={() => hideTimer.current && clearTimeout(hideTimer.current)} onLeave={scheduleHide} />}
     </div>
@@ -525,6 +727,88 @@ function BlockToolbar({
               <Code2 size={14} /> Convert to code block
             </button>
           )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Small "colour" pill at the top-right of a block, opening a background / text colour picker. */
+function ColorToolbar({
+  block: b,
+  dark,
+  open,
+  onOpen,
+  onPick,
+  onRemove,
+}: {
+  block: ColorChrome;
+  dark: boolean;
+  open: boolean;
+  onOpen: (o: boolean) => void;
+  onPick: (s: BlockStyle) => void;
+  onRemove: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: PointerEvent) => !ref.current?.contains(e.target as Node) && onOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onOpen(false);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open, onOpen]);
+  const d = dark ? 1 : 0;
+  const swatch = "grid h-7 w-7 place-items-center rounded-[7px] ring-1 ring-inset ring-black/10 transition hover:scale-110 dark:ring-white/10";
+  return (
+    <div ref={ref} className="absolute -right-2 z-[4] font-sans" style={{ top: b.top + 5 }} onMouseDown={(e) => e.preventDefault()}>
+      <button
+        type="button"
+        title="Block colour"
+        onClick={() => onOpen(!open)}
+        className="flex h-[26px] items-center gap-1.5 rounded-[8px] border border-line bg-elevated px-2 text-[12px] text-muted shadow-[0_4px_14px_-6px_rgba(0,0,0,0.35)] hover:text-fg"
+      >
+        <span className="h-3 w-3 rounded-[3px] ring-1 ring-inset ring-black/10" style={{ background: b.style.bg ? PALETTE[b.style.bg].bg[d] : "transparent" }} />
+        <span className="font-semibold" style={{ color: b.style.text ? PALETTE[b.style.text].text[d] : undefined }}>A</span>
+        <Palette size={13} />
+      </button>
+      {open && (
+        <div className="glass-strong animate-pop absolute right-0 top-[32px] w-[232px] rounded-[12px] p-2 text-fg">
+          <div className="px-1 pb-1.5 text-[11px] font-semibold text-faint">Background</div>
+          <div className="grid grid-cols-5 gap-1.5 px-1">
+            <button title="None" onClick={() => onPick({ ...b.style, bg: null })} className={clsx(swatch, "bg-transparent text-faint")}>
+              {b.style.bg === null ? <Check size={13} /> : <span className="h-px w-4 rotate-45 bg-current" />}
+            </button>
+            {BLOCK_COLORS.map((c) => (
+              <button key={c} title={PALETTE[c].name} onClick={() => onPick({ ...b.style, bg: c })} className={swatch} style={{ background: PALETTE[c].bg[d] }}>
+                {b.style.bg === c && <Check size={13} style={{ color: PALETTE[c].text[d] }} />}
+              </button>
+            ))}
+          </div>
+          <div className="px-1 pb-1.5 pt-3 text-[11px] font-semibold text-faint">Text</div>
+          <div className="grid grid-cols-5 gap-1.5 px-1">
+            <button title="Default" onClick={() => onPick({ ...b.style, text: null })} className={clsx(swatch, "text-[13px] font-semibold text-fg", b.style.text === null && "ring-2 ring-fg/40")}>
+              A
+            </button>
+            {BLOCK_COLORS.map((c) => (
+              <button
+                key={c}
+                title={PALETTE[c].name}
+                onClick={() => onPick({ ...b.style, text: c })}
+                className={clsx(swatch, "text-[13px] font-semibold", b.style.text === c && "ring-2 ring-fg/40")}
+                style={{ color: PALETTE[c].text[d] }}
+              >
+                A
+              </button>
+            ))}
+          </div>
+          <div className="my-2 h-px bg-line" />
+          <button onClick={onRemove} className="flex w-full items-center gap-2.5 rounded-[8px] px-2 py-1.5 text-left text-[13px] hover:bg-fg/[0.07]">
+            <Trash2 size={14} /> Remove block (keep text)
+          </button>
         </div>
       )}
     </div>

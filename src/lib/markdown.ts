@@ -41,4 +41,4 @@ export function parseInline(text: string, base = 0): Inline[] {
 }
 
 /** Plain-text version for previews / search snippets. */
-export const stripMarkup = (s: string) => s.replace(/```[\w+#.-]*[ \t]*\n?/g, "").replace(/`([^`\n]+)`/g, "$1");
+export const stripMarkup = (s: string) => s.replace(/^:::[^\n]*\n?/gm, "").replace(/```[\w+#.-]*[ \t]*\n?/g, "").replace(/`([^`\n]+)`/g, "$1");
