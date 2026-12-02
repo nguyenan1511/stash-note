@@ -1,0 +1,57 @@
+import { z } from "zod";
+import { db } from "@/lib/server/db";
+import { currentSessionId, hashAuth, verifyAuth } from "@/lib/server/auth";
+import { handler, HttpError, json, parse, requireUser } from "@/lib/server/http";
+import { emailSchema } from "@/lib/validation";
+
+export const GET = handler(async () => {
+  const u = await requireUser();
+  return json({
+    id: u.id,
+    username: u.username,
+    email: u.email,
+    kdfSalt: u.kdfSalt,
+    kdfIterations: u.kdfIterations,
+    encVaultKey: u.encVaultKey,
+  });
+});
+
+const patchSchema = z.object({
+  email: z.union([emailSchema, z.literal("")]).optional(),
+  // Password change: everything re-derived on the client.
+  password: z
+    .object({
+      currentAuthHash: z.string().min(20).max(200),
+      authHash: z.string().min(20).max(200),
+      kdfSalt: z.string().min(16).max(100),
+      kdfIterations: z.number().int().min(100_000).max(5_000_000),
+      encVaultKey: z.string().min(20).max(500),
+    })
+    .optional(),
+});
+
+export const PATCH = handler(async (req: Request) => {
+  const u = await requireUser();
+  const body = await parse(req, patchSchema);
+
+  if (body.email !== undefined) {
+    const email = body.email || null;
+    if (email) {
+      const clash = await db.user.findFirst({ where: { OR: [{ email }, { username: email }], NOT: { id: u.id } } });
+      if (clash) throw new HttpError(409, "That email is already in use");
+    }
+    await db.user.update({ where: { id: u.id }, data: { email } });
+  }
+
+  if (body.password) {
+    const p = body.password;
+    if (!(await verifyAuth(p.currentAuthHash, u.authHash))) throw new HttpError(403, "Current password is wrong");
+    await db.user.update({
+      where: { id: u.id },
+      data: { authHash: await hashAuth(p.authHash), kdfSalt: p.kdfSalt, kdfIterations: p.kdfIterations, encVaultKey: p.encVaultKey },
+    });
+    // Sign out every other device; keep this session.
+    await db.session.deleteMany({ where: { userId: u.id, NOT: { id: await currentSessionId() } } });
+  }
+  return json({ ok: true });
+});

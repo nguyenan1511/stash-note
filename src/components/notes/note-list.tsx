@@ -1,0 +1,128 @@
+"use client";
+
+import { useState } from "react";
+import clsx from "clsx";
+import { Code2, Link2, ListFilter, Lock, Search, SquarePen } from "lucide-react";
+import { MenuItem, Popover } from "../ui/primitives";
+import { Favicon } from "../link-meta";
+import { safeHref } from "@/lib/parse";
+import { groupNotes, matches, notePreview, noteTitle, shortDate, type GroupBy, type NoteRef } from "./model";
+
+export function NoteList({
+  notes,
+  selectedId,
+  onSelect,
+  onCompose,
+  groupBy,
+  onGroupBy,
+}: {
+  notes: NoteRef[];
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  onCompose: () => void;
+  groupBy: GroupBy;
+  onGroupBy: (g: GroupBy) => void;
+}) {
+  const [q, setQ] = useState("");
+  const [menu, setMenu] = useState(false);
+  const filtered = notes.filter((n) => matches(n, q.trim()));
+  const groups = groupNotes(filtered, groupBy);
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      {/* Toolbar: search · group · compose */}
+      <div className="flex items-center gap-1 border-b border-line px-2 py-2">
+        <div className="relative min-w-0 flex-1">
+          <Search size={14} className="absolute left-2.5 top-2.5 text-faint" />
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={`Search ${notes.length} notes`}
+            className="h-8 w-full rounded-[8px] bg-fg/[0.06] pl-8 pr-2 text-[16px] outline-none placeholder:text-faint focus:ring-2 focus:ring-fg/15 md:text-[13px]"
+          />
+        </div>
+        <div className="relative">
+          <ToolButton label="Group notes" onClick={() => setMenu((m) => !m)}>
+            <ListFilter size={16} />
+          </ToolButton>
+          <Popover open={menu} onClose={() => setMenu(false)} className="right-0 top-10 w-48">
+            <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold text-faint">Group by</div>
+            <MenuItem checked={groupBy === "date"} onClick={() => { onGroupBy("date"); setMenu(false); }}>Date edited</MenuItem>
+            <MenuItem checked={groupBy === "section"} onClick={() => { onGroupBy("section"); setMenu(false); }}>Section</MenuItem>
+          </Popover>
+        </div>
+        <ToolButton label="New note" onClick={onCompose}>
+          <SquarePen size={16} />
+        </ToolButton>
+      </div>
+
+      {/* Groups */}
+      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-1.5 pb-3">
+        {groups.length === 0 && (
+          <p className="px-3 py-10 text-center text-[13px] text-faint">{q ? `No results for “${q}”` : "Nothing here yet."}</p>
+        )}
+        {groups.map((g) => (
+          <section key={g.title}>
+            <h2 className="px-2.5 pb-0.5 pt-2.5 text-[11.5px] font-semibold text-faint">{g.title}</h2>
+            <ul>
+              {g.notes.map((n, i) => (
+                <NoteRow key={n.id} note={n} active={n.id === selectedId} last={i === g.notes.length - 1} onClick={() => onSelect(n.id)} />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function NoteRow({ note, active, last, onClick }: { note: NoteRef; active: boolean; last: boolean; onClick: () => void }) {
+  const kind = note.kind === "secret" ? "secret" : note.item.type;
+  return (
+    <li>
+      <button
+        onClick={onClick}
+        className={clsx(
+          "group relative flex w-full items-start gap-2.5 rounded-[8px] px-2.5 py-2 text-left transition-colors",
+          active ? "bg-notes-sel" : "hover:bg-fg/[0.04]",
+        )}
+      >
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            {kind === "secret" && <Lock size={12} className="shrink-0 text-fg" />}
+            {kind === "link" && note.kind === "item" && (safeHref(note.item.content) ? <Favicon url={safeHref(note.item.content)!} size={14} /> : <Link2 size={12} className="shrink-0 text-faint" />)}
+            {kind === "code" && <Code2 size={12} className="shrink-0 text-faint" />}
+            <span className="truncate text-[14px] font-semibold leading-snug md:text-[13.5px]">{noteTitle(note)}</span>
+          </div>
+          <div className="mt-0.5 flex gap-2 text-[13px] leading-snug md:text-[12.5px]">
+            <span className={clsx("shrink-0", active ? "text-fg/80" : "text-fg/70")}>{shortDate(note.updatedAt)}</span>
+            <span className={clsx("truncate", active ? "text-fg/60" : "text-faint")}>{notePreview(note)}</span>
+          </div>
+        </div>
+        {note.kind === "item" && note.item.type === "image" && (
+          <img src={`/api/files/${note.item.content}`} alt="" loading="lazy" className="h-9 w-9 shrink-0 rounded-[6px] object-cover ring-1 ring-line" />
+        )}
+        {!active && !last && <span className="pointer-events-none absolute inset-x-2.5 -bottom-px h-px bg-line" />}
+      </button>
+    </li>
+  );
+}
+
+export function ToolButton({ label, onClick, children, active, disabled, className }: { label: string; onClick?: () => void; children: React.ReactNode; active?: boolean; disabled?: boolean; className?: string }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      disabled={disabled}
+      onClick={onClick}
+      className={clsx(
+        "press grid h-9 w-9 shrink-0 place-items-center rounded-[8px] text-muted transition hover:bg-fg/[0.07] hover:text-fg disabled:opacity-35 md:h-8 md:w-8",
+        active && "bg-fg/[0.08] text-fg",
+        className,
+      )}
+    >
+      {children}
+    </button>
+  );
+}

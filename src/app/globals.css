@@ -1,26 +1,266 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/* Design system: see DESIGN.md (Apple base + glass + sketchnote overrides) */
+
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-inter), sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, "SF Mono", Menlo, monospace;
+  --font-hand: var(--font-sketch), "Comic Sans MS", cursive;
+  --font-marker: var(--font-sketch), "Comic Sans MS", cursive;
+
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-elevated: var(--elevated);
+  --color-line: var(--line);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-danger: var(--danger);
+  --color-notes: var(--notes-accent);
+  --color-notes-sel: var(--notes-sel);
+  --color-pane: var(--pane);
+  --color-pane-solid: var(--pane-solid);
+  --color-paper: #fbf8f1;
+  --color-ink: #2b2b33;
+  --color-ink-muted: #5b5b66;
+  --color-ink-blue: #1d4ed8;
+
+  --radius-card: 18px;
+  --radius-utility: 11px;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* ---------- Apple tokens (light) ---------- */
+:root {
+  /* Monochrome: white canvas, neutral frosted glass, black accent */
+  --bg: #ffffff;
+  --panel: rgba(255, 255, 255, 0.72);
+  --elevated: #ffffff;
+  --line: rgba(0, 0, 0, 0.08);
+  --fg: #0a0a0a;
+  --muted: #52525b;
+  --faint: #8e8e93;
+  --accent: #0a0a0a;
+  --on-accent: #ffffff;
+  --accent-soft: rgba(0, 0, 0, 0.06);
+  --danger: #d70015;
+  --notes-accent: #0a0a0a;
+  --notes-sel: rgba(0, 0, 0, 0.07);
+  --pane: rgba(255, 255, 255, 0.9);
+  --pane-solid: #ffffff;
+
+  --glass: rgba(255, 255, 255, 0.7);
+  --glass-strong: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --glass-hairline: rgba(0, 0, 0, 0.02);
+  --glass-hi: rgba(255, 255, 255, 0.9);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.04), 0 6px 20px rgba(0, 0, 0, 0.04);
+  color-scheme: light;
 }
 
+.dark {
+  --bg: #000000;
+  --panel: rgba(255, 255, 255, 0.05);
+  --elevated: #161616;
+  --line: rgba(255, 255, 255, 0.1);
+  --fg: #fafafa;
+  --muted: #a1a1aa;
+  --faint: #71717a;
+  --accent: #fafafa;
+  --on-accent: #0a0a0a;
+  --accent-soft: rgba(255, 255, 255, 0.1);
+  --danger: #ff6961;
+  --notes-accent: #fafafa;
+  --notes-sel: rgba(255, 255, 255, 0.11);
+  --pane: rgba(14, 14, 14, 0.9);
+  --pane-solid: #0e0e0e;
+
+  --glass: rgba(255, 255, 255, 0.045);
+  --glass-strong: rgba(22, 22, 22, 0.9);
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-hairline: rgba(0, 0, 0, 0.5);
+  --glass-hi: rgba(255, 255, 255, 0.05);
+  --glass-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+html,
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--bg);
+}
+body {
+  color: var(--fg);
+  -webkit-tap-highlight-color: transparent;
+  letter-spacing: -0.01em;
+}
+::selection {
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+/* ---------- Glass material ---------- */
+@utility glass {
+  background: var(--glass);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-hi), var(--glass-shadow);
+}
+@utility glass-strong {
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: saturate(180%) blur(28px);
+  backdrop-filter: saturate(180%) blur(28px);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-hi), 0 20px 50px rgba(0, 0, 0, 0.14);
+}
+@utility press {
+  transition: transform 120ms ease, background-color 150ms ease, color 150ms ease, opacity 150ms ease;
+  &:active:not(:disabled) { transform: scale(0.95); }
+}
+
+/* ---------- Sketchnote paper ---------- */
+.paper {
+  /* Re-scope theme tokens so everything inside reads as ink on paper, in light and dark mode */
+  --fg: #2b2b33;
+  --muted: #5b5b66;
+  --faint: #8a8794;
+  --line: rgba(43, 43, 51, 0.14);
+  --panel: #fffdf8;
+  --elevated: #fffdf8;
+  --accent: #1d4ed8;
+  --accent-soft: rgba(29, 78, 216, 0.1);
+  --danger: #c2410c;
+  color: var(--fg);
+  color-scheme: light;
+  background-color: #fbf8f1;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .38 0 0 0 0 .28 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E");
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 24px 60px -20px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.08);
+}
+.paper .font-sans { letter-spacing: 0; }
+/* Sriracha ships one weight: never fake-bold it */
+.paper .font-hand, .paper .font-marker { font-synthesis: none; letter-spacing: 0; }
+
+/* Hand-drawn wobbly box: the border lives on a pseudo-element run through the #sketchy filter */
+.sketch-box { position: relative; }
+.sketch-box::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1.6px solid var(--sk, #2b2b33);
+  border-radius: 14px 18px 12px 20px / 18px 12px 20px 14px;
+  filter: url(#sketchy);
+  pointer-events: none;
+  opacity: 0.85;
+}
+.sketch-box.dashed::before { border-style: dashed; }
+
+/* Highlighter marker behind text */
+.marker {
+  background-image: linear-gradient(100deg, transparent 0.4em, var(--mk, #fde68a) 0.5em, var(--mk, #fde68a) calc(100% - 0.4em), transparent calc(100% - 0.3em));
+  background-size: 100% 62%;
+  background-position: 0 85%;
+  background-repeat: no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  padding: 0 0.35em;
+  margin: 0 -0.2em;
+}
+
+/* Coloured-pencil wash: soft fill + diagonal hatch strokes (Sketch mode, matches the sample) */
+.pencil {
+  background-image:
+    repeating-linear-gradient(-62deg, color-mix(in srgb, var(--mk, #bfdbfe) 85%, #1f2937 8%) 0 1.1px, transparent 1.1px 3px),
+    linear-gradient(color-mix(in srgb, var(--mk, #bfdbfe) 75%, transparent), color-mix(in srgb, var(--mk, #bfdbfe) 75%, transparent));
+  background-size: 100% 72%;
+  background-position: 0 75%;
+  background-repeat: no-repeat;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  border-radius: 3px 9px 4px 10px;
+  padding: 0 0.3em;
+}
+.pencil-fill {
+  background-image:
+    repeating-linear-gradient(-58deg, color-mix(in srgb, var(--mk, #bfdbfe) 90%, #1f2937 6%) 0 1px, transparent 1px 3.4px),
+    linear-gradient(color-mix(in srgb, var(--mk, #bfdbfe) 55%, #ffffff), color-mix(in srgb, var(--mk, #bfdbfe) 55%, #ffffff));
+}
+.sketch-box.thick::before { border-width: 2.2px; }
+.sketch-box.double::after {
+  content: "";
+  position: absolute;
+  inset: 4px -3px -4px 3px;
+  border: 1.4px solid #1f2937;
+  border-radius: 16px 12px 20px 14px / 12px 18px 14px 20px;
+  filter: url(#sketchy);
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+/* Hand-drawn underline for links */
+.hand-link {
+  color: #1d4ed8;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='6' preserveAspectRatio='none'%3E%3Cpath d='M1 4 C 20 1, 40 5, 60 3 S 100 1, 119 4' stroke='%231d4ed8' stroke-width='1.4' fill='none' stroke-linecap='round' opacity='.55'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 100% 6px;
+  background-position: 0 100%;
+  padding-bottom: 2px;
+}
+.hand-link:hover { color: #1e40af; }
+
+/* Hand-drawn number badge */
+.hand-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+  border-radius: 52% 48% 55% 45% / 47% 55% 45% 53%;
+  background: #2563eb;
+  color: #fff;
+  font-family: var(--font-marker);
+  font-weight: 600;
+  font-size: 0.95rem;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.15);
+}
+
+/* Washi tape for polaroids */
+.tape::before {
+  content: "";
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  width: 72px;
+  height: 22px;
+  transform: translateX(-50%) rotate(-3deg);
+  background: rgba(253, 230, 138, 0.75);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  -webkit-mask: linear-gradient(90deg, transparent 0 3px, #000 3px calc(100% - 3px), transparent calc(100% - 3px));
+  mask: linear-gradient(90deg, transparent 0 3px, #000 3px calc(100% - 3px), transparent calc(100% - 3px));
+  z-index: 1;
+}
+
+.scroll-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; }
+
+@keyframes pop-in { from { opacity: 0; transform: translateY(6px) scale(0.98); } to { opacity: 1; transform: none; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+.animate-pop { animation: pop-in 180ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.animate-fade { animation: fade-in 140ms ease-out; }
+
+/* Sketch mode: connectors draw themselves, cards land one by one */
+.sketch-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: sketch-draw 900ms cubic-bezier(0.6, 0.1, 0.3, 1) forwards;
+}
+@keyframes sketch-draw { to { stroke-dashoffset: 0; } }
+.sketch-pop { animation: pop-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop, .animate-fade, .sketch-pop { animation: none; }
+  .sketch-draw { animation: none; stroke-dashoffset: 0; }
 }

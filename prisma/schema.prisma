@@ -1,0 +1,122 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+// Postgres everywhere (local Docker in dev, Neon in production).
+// DATABASE_URL = pooled connection for the app; DATABASE_URL_UNPOOLED = direct connection for migrations.
+// (These are the names the Neon ↔ Vercel integration sets automatically.)
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  username      String   @unique // stored lowercase
+  email         String?  @unique // stored lowercase
+  // Zero-knowledge auth: the client never sends the raw password.
+  // It derives masterKey = PBKDF2(password, kdfSalt) and sends authHash derived from it.
+  authHash      String   // scrypt(authHash-from-client) stored as "salt:hash"
+  kdfSalt       String   // base64, used by the client for PBKDF2
+  kdfIterations Int
+  encVaultKey   String   // vault AES key, encrypted client-side with masterKey
+  createdAt     DateTime @default(now())
+
+  sessions   Session[]
+  projects   Project[]
+  items      Item[]
+  vaultItems VaultItem[]
+  files      FileBlob[]
+  linkMetas  LinkMeta[]
+}
+
+model Session {
+  id        String   @id // sha256 of the cookie token
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  userAgent String?
+
+  @@index([userId])
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name        String
+  description String   @default("")
+  icon        String   @default("folder")
+  color       String   @default("indigo")
+  pinned      Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  items      Item[]
+  vaultItems VaultItem[]
+
+  @@index([userId])
+}
+
+model Item {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  type      String   // link | text | image | code
+  section   String   @default("")
+  label     String   @default("")
+  content   String   @default("") // url, text, code, or file id for images
+  pinned    Boolean  @default(false)
+  position  Float    @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId])
+  @@index([userId])
+}
+
+model FileBlob {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mime      String
+  size      Int
+  data      Bytes
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// Every field is encrypted client-side (AES-GCM, vault key). Server only sees ciphertext.
+model VaultItem {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  data      String   // base64(iv) + "." + base64(ciphertext of JSON)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([projectId])
+}
+
+// Cached link previews (title + favicon), fetched server-side, scoped per user.
+model LinkMeta {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  url       String
+  title     String   @default("")
+  site      String   @default("")
+  icon      String   @default("") // data: URI, max ~40KB
+  ok        Boolean  @default(false)
+  fetchedAt DateTime @default(now())
+
+  @@unique([userId, url])
+}

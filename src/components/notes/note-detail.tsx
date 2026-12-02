@@ -1,0 +1,450 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import clsx from "clsx";
+import {
+  ChevronLeft, Copy, Download, ExternalLink, Eye, EyeOff, Folder, Sparkles, ImagePlus, KeyRound, Lock, LockOpen, Pencil, Pin, PinOff, SquarePen, Trash2, Type,
+} from "lucide-react";
+import { Button, MenuItem, Popover } from "../ui/primitives";
+import { useCopy } from "../ui/toast";
+import { useVault } from "../vault-context";
+import { ToolButton } from "./note-list";
+import { longDate, noteTitle, type NoteRef } from "./model";
+import { isUrlLike, safeHref } from "@/lib/parse";
+import { Favicon, useLinkMeta } from "../link-meta";
+import { LiveEditor } from "./live-editor";
+import { secretKind, type Item, type VaultEntry } from "@/lib/api";
+
+type Props = {
+  note: NoteRef | null;
+  projectName: string;
+  sections: string[];
+  fresh: boolean;
+  onBack: () => void;
+  onSave: (item: Item, patch: Partial<Item>) => Promise<void>;
+  onDelete: (note: NoteRef) => void;
+  onNewSecret: () => void;
+  onAttach: (files: File[]) => void;
+  onEditSecret: (entry: VaultEntry) => void;
+  onAutoClean: (item: Item) => void;
+};
+
+export function NoteDetail(p: Props) {
+  const { note } = p;
+  const copy = useCopy();
+  const { lock } = useVault();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [formatMenu, setFormatMenu] = useState(false);
+  const item = note?.kind === "item" ? note.item : null;
+  const href = item?.type === "link" ? safeHref(item.content) : null;
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      {/* Toolbar */}
+      <div className="flex items-center gap-0.5 border-b border-line px-2 py-2">
+        <button onClick={p.onBack} className="press flex h-9 items-center gap-0.5 rounded-[8px] pr-2 text-[16px] font-medium md:hidden">
+          <ChevronLeft size={24} /> <span className="max-w-[40vw] truncate">{p.projectName}</span>
+        </button>
+        <div className="flex-1" />
+        {note && (
+          <>
+            <ToolButton label="Delete" onClick={() => p.onDelete(note)}>
+              <Trash2 size={17} />
+            </ToolButton>
+            {item && (
+              <ToolButton label={item.pinned ? "Unpin" : "Pin"} active={item.pinned} onClick={() => p.onSave(item, { pinned: !item.pinned })}>
+                {item.pinned ? <PinOff size={17} /> : <Pin size={17} />}
+              </ToolButton>
+            )}
+            {item && item.type !== "image" && (
+              <div className="relative">
+                <ToolButton label="Format" onClick={() => setFormatMenu((m) => !m)} active={item.type === "code"}>
+                  <Type size={17} />
+                </ToolButton>
+                <Popover open={formatMenu} onClose={() => setFormatMenu(false)} className="right-0 top-10 w-44">
+                  <MenuItem checked={item.type !== "code"} onClick={() => { setFormatMenu(false); p.onSave(item, { type: isUrlLike(item.content.trim()) ? "link" : "text" }); }}>Body text</MenuItem>
+                  <MenuItem checked={item.type === "code"} onClick={() => { setFormatMenu(false); p.onSave(item, { type: "code" }); }}>Monospaced</MenuItem>
+                </Popover>
+              </div>
+            )}
+            {item && item.type !== "image" && item.content.trim() && (
+              <ToolButton label="Auto clean — split this note into Links, Keys, Accounts…" onClick={() => p.onAutoClean(item)}>
+                <Sparkles size={17} />
+              </ToolButton>
+            )}
+            {item && item.type !== "image" && (
+              <ToolButton label="Copy content" onClick={() => copy(item.content)}>
+                <Copy size={17} />
+              </ToolButton>
+            )}
+            {href && (
+              <ToolButton label="Open link" onClick={() => window.open(href, "_blank", "noopener,noreferrer")}>
+                <ExternalLink size={17} />
+              </ToolButton>
+            )}
+            {note.kind === "secret" && note.entry && (
+              <ToolButton label="Lock now" onClick={lock}>
+                <Lock size={17} />
+              </ToolButton>
+            )}
+            <span className="mx-1 h-5 w-px bg-line" />
+          </>
+        )}
+        <ToolButton label="Add image" onClick={() => fileRef.current?.click()}>
+          <ImagePlus size={17} />
+        </ToolButton>
+        <ToolButton label="New secret" onClick={p.onNewSecret}>
+          <KeyRound size={17} />
+        </ToolButton>
+        <input
+          ref={fileRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          multiple
+          hidden
+          onChange={(e) => {
+            if (e.target.files?.length) p.onAttach(Array.from(e.target.files));
+            e.target.value = "";
+          }}
+        />
+      </div>
+
+      {/* Body */}
+      <div className="scroll-thin min-h-0 flex-1 overflow-y-auto">
+        {!note ? (
+          <div className="grid h-full place-items-center p-10 text-center text-[15px] text-faint">
+            <div>
+              <SquarePen size={40} strokeWidth={1.2} className="mx-auto mb-3 opacity-60" />
+              No note selected
+            </div>
+          </div>
+        ) : note.kind === "secret" ? (
+          <SecretView key={note.id} note={note} onEdit={p.onEditSecret} />
+        ) : (
+          <ItemEditor key={note.id} item={note.item} sections={p.sections} fresh={p.fresh} onSave={p.onSave} onAttach={p.onAttach} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ---------------- Item editor (autosave) ---------------- */
+
+function ItemEditor({
+  item,
+  sections,
+  fresh,
+  onSave,
+  onAttach,
+}: {
+  item: Item;
+  sections: string[];
+  fresh: boolean;
+  onSave: (item: Item, patch: Partial<Item>) => Promise<void>;
+  onAttach: (files: File[]) => void;
+}) {
+  const [label, setLabel] = useState(item.label);
+  const [content, setContent] = useState(item.content);
+  const [section, setSection] = useState(item.section);
+  const [status, setStatus] = useState<"" | "saving" | "saved">("");
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const pending = useRef<Partial<Item> | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const itemRef = useRef(item);
+  itemRef.current = item;
+
+  const flush = useCallback(async () => {
+    if (timer.current) clearTimeout(timer.current);
+    const patch = pending.current;
+    pending.current = null;
+    if (!patch) return;
+    setStatus("saving");
+    await onSave(itemRef.current, patch);
+    setStatus("saved");
+  }, [onSave]);
+
+  const queue = (patch: Partial<Item>) => {
+    pending.current = { ...pending.current, ...patch };
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(flush, 600);
+  };
+
+  // Flush unsaved edits when switching notes or leaving the page.
+  useEffect(() => () => void flush(), [flush]);
+
+  const onContent = (v: string) => {
+    setContent(v);
+    const patch: Partial<Item> = { content: v };
+    if (item.type !== "image" && item.type !== "code") {
+      const single = v.trim() && !v.trim().includes("\n");
+      patch.type = single && isUrlLike(v.trim()) ? "link" : "text";
+    }
+    queue(patch);
+  };
+
+  const href = item.type === "link" ? safeHref(content) : null;
+  const sectionList = useMemo(() => sections.filter(Boolean), [sections]);
+
+
+  return (
+    <article className="px-4 pb-10 pt-2.5 md:px-5">
+      <div className="mb-2 flex items-center justify-center gap-2 text-[11.5px] text-faint">
+        <span>{longDate(item.updatedAt)}</span>
+        {status && <span className="transition-opacity">· {status === "saving" ? "Saving…" : "Saved"}</span>}
+      </div>
+
+      <div className="mb-1.5 flex items-center gap-2">
+        <Folder size={13} className="text-faint" />
+        <input
+          list="note-sections"
+          value={section}
+          onChange={(e) => {
+            setSection(e.target.value);
+            queue({ section: e.target.value });
+          }}
+          placeholder="No section"
+          className="h-6 w-40 rounded-[6px] bg-fg/[0.05] px-2 text-[12px] text-muted outline-none placeholder:text-faint focus:ring-2 focus:ring-fg/15"
+        />
+        <datalist id="note-sections">{sectionList.map((s) => <option key={s} value={s} />)}</datalist>
+      </div>
+
+      <input
+        autoFocus={fresh}
+        value={label}
+        onChange={(e) => {
+          setLabel(e.target.value);
+          queue({ label: e.target.value });
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            bodyRef.current?.focus();
+          }
+        }}
+        placeholder={item.type === "image" ? "Image title" : "Title"}
+        className="w-full bg-transparent text-[22px] font-bold leading-tight tracking-[-0.02em] outline-none placeholder:text-fg/25"
+      />
+
+      {item.type === "image" ? (
+        <figure className="mt-3">
+          <img src={`/api/files/${item.content}`} alt={label} className="max-h-[70vh] w-full rounded-[10px] object-contain ring-1 ring-line" />
+          <a href={`/api/files/${item.content}`} download={label || "image"} className="mt-3 inline-flex items-center gap-1.5 text-[14px] font-medium hover:underline">
+            <Download size={14} /> Download
+          </a>
+        </figure>
+      ) : (
+        <>
+          {/* Always-editable: styling (links, `code`, ```blocks```) renders live under the caret. */}
+          <LiveEditor
+            ref={bodyRef}
+            value={content}
+            onChange={onContent}
+            onKeyDown={codeKeys}
+            wholeCode={item.type === "code"}
+            onPaste={(e) => {
+              const files = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/"));
+              if (files.length) {
+                e.preventDefault();
+                onAttach(files);
+              }
+            }}
+            placeholder="Start writing, paste a link, or type ``` for a code block…"
+          />
+          {href && (
+            <div className="mt-3">
+              <Bookmark href={href} />
+            </div>
+          )}
+        </>
+      )}
+    </article>
+  );
+}
+
+/**
+ * Discord/ClickUp-like typing helpers:
+ * - Enter after an opening ```lang line inserts the closing fence and puts the caret inside
+ * - Tab inside a fenced block indents with two spaces
+ * - ⌘/Ctrl+E wraps the selection in `inline code` (or a fenced block when it spans lines)
+ */
+function codeKeys(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+  const el = e.currentTarget;
+  const { value, selectionStart: a, selectionEnd: b } = el;
+  const before = value.slice(0, a);
+  const fencesBefore = (before.match(/```/g) ?? []).length;
+  if (e.key === "Enter" && !e.shiftKey && !e.metaKey && !e.ctrlKey && a === b) {
+    const line = before.slice(before.lastIndexOf("\n") + 1);
+    if (/^\s*```[\w+#.-]*\s*$/.test(line) && fencesBefore % 2 === 1 && !value.slice(a).includes("```")) {
+      e.preventDefault();
+      insertText(el, "\n\n```", a + 1);
+    }
+  } else if (e.key === "Tab" && !e.shiftKey && fencesBefore % 2 === 1) {
+    e.preventDefault();
+    insertText(el, "  ");
+  } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "e") {
+    e.preventDefault();
+    const sel = value.slice(a, b);
+    if (sel.includes("\n")) insertText(el, "```\n" + sel + "\n```", a + 4 + sel.length);
+    else insertText(el, "`" + sel + "`", sel ? a + sel.length + 2 : a + 1);
+  }
+}
+
+/**
+ * Replace the textarea's selection natively so the caret lands correctly *before* React re-renders
+ * (and ⌘Z still works). React picks the change up through the normal input event.
+ */
+function insertText(el: HTMLTextAreaElement, text: string, caret?: number) {
+  const start = el.selectionStart;
+  el.focus();
+  const ok = typeof document.execCommand === "function" && document.execCommand("insertText", false, text);
+  if (!ok) {
+    const next = el.value.slice(0, start) + text + el.value.slice(el.selectionEnd);
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(el, next);
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  const at = caret ?? start + text.length;
+  el.setSelectionRange(at, at);
+}
+
+/** Notion-style bookmark: favicon, page title, host + path. */
+function Bookmark({ href }: { href: string }) {
+  const { data } = useLinkMeta(href);
+  const u = new URL(href);
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noopener noreferrer"
+      onClick={(e) => e.stopPropagation()}
+      className="press flex items-center gap-3 rounded-[10px] border border-line bg-fg/[0.03] p-2.5 transition hover:bg-fg/[0.06]"
+    >
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[9px] border border-line bg-panel">
+        <Favicon url={href} size={22} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[14px] font-semibold">{data?.title || u.hostname}</span>
+        <span className="block truncate text-[12.5px] text-faint">
+          {data?.site && data.site !== u.hostname.replace(/^www\./, "") ? `${data.site} · ` : ""}
+          {u.hostname + (u.pathname === "/" ? "" : u.pathname)}
+        </span>
+      </span>
+      <ExternalLink size={15} className="shrink-0 text-faint" />
+    </a>
+  );
+}
+
+/* ---------------- Secret (locked note) ---------------- */
+
+function SecretView({ note, onEdit }: { note: Extract<NoteRef, { kind: "secret" }>; onEdit: (e: VaultEntry) => void }) {
+  const { unlock } = useVault();
+  const copy = useCopy();
+  const [pw, setPw] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [reveal, setReveal] = useState(false);
+  const e = note.entry;
+
+  useEffect(() => {
+    if (!reveal) return;
+    const t = setTimeout(() => setReveal(false), 20_000);
+    return () => clearTimeout(t);
+  }, [reveal]);
+
+  if (!e) {
+    return (
+      <form
+        onSubmit={async (ev) => {
+          ev.preventDefault();
+          setBusy(true);
+          setError("");
+          try {
+            await unlock(pw);
+            setPw("");
+          } catch (err) {
+            setError((err as Error).message);
+          } finally {
+            setBusy(false);
+          }
+        }}
+        className="mx-auto flex h-full max-w-xs flex-col items-center justify-center px-6 py-16 text-center"
+      >
+        <div className="mb-4 grid h-16 w-16 place-items-center rounded-full bg-fg/[0.07]">
+          <Lock size={28} />
+        </div>
+        <h2 className="text-[19px] font-semibold">This note is locked.</h2>
+        <p className="mt-1 text-[14px] text-muted">Enter your account password to view locked notes.</p>
+        <input
+          type="password"
+          autoFocus
+          autoComplete="current-password"
+          value={pw}
+          onChange={(ev) => setPw(ev.target.value)}
+          placeholder="Password"
+          className="mt-5 h-10 w-full rounded-[9px] border border-line bg-panel px-3 text-center text-[16px] outline-none focus:border-fg/40 focus:ring-4 focus:ring-fg/10"
+        />
+        {error && <p className="mt-2 text-[13px] text-danger">{error}</p>}
+        <Button type="submit" variant="secondary" loading={busy} className="mt-3">
+          View Note
+        </Button>
+      </form>
+    );
+  }
+
+  const field = (label: string, value: string, opts?: { secret?: boolean; mono?: boolean }) =>
+    value ? (
+      <div className="flex items-center gap-3 border-b border-line py-3">
+        <span className="w-24 shrink-0 text-[13px] text-faint">{label}</span>
+        <span className={clsx("min-w-0 flex-1 truncate text-[16px]", opts?.mono && "font-mono text-[14px]", opts?.secret && !reveal && "tracking-[0.2em]")}>
+          {opts?.secret && !reveal ? "•".repeat(12) : value}
+        </span>
+        {opts?.secret && (
+          <button onClick={() => setReveal((r) => !r)} className="grid h-8 w-8 place-items-center rounded-full text-faint hover:bg-fg/[0.06] hover:text-fg" aria-label="Reveal">
+            {reveal ? <EyeOff size={15} /> : <Eye size={15} />}
+          </button>
+        )}
+        <button onClick={() => copy(value, `${label} copied`)} className="grid h-8 w-8 place-items-center rounded-full text-faint hover:bg-fg/[0.06] hover:text-fg" aria-label={`Copy ${label}`}>
+          <Copy size={15} />
+        </button>
+      </div>
+    ) : null;
+
+  return (
+    <article className="px-4 pb-10 pt-2.5 md:px-5">
+      <div className="mb-2 flex items-center justify-center gap-1.5 text-[11.5px] text-faint">
+        <LockOpen size={12} /> {longDate(note.updatedAt)} · end-to-end encrypted
+      </div>
+      <div className="flex items-start gap-3">
+        <h1 className="min-w-0 flex-1 text-[22px] font-bold leading-tight tracking-[-0.02em]">{noteTitle(note)}</h1>
+        <Button size="sm" onClick={() => onEdit(e)}>
+          <Pencil size={14} /> Edit
+        </Button>
+      </div>
+      {secretKind(e) === "note" ? (
+        // Secure note: masked until revealed (auto-hides after 20s), copyable.
+        <div className="mt-4">
+          <div className="mb-2 flex items-center gap-1">
+            <span className="text-[13px] text-faint">Secure note</span>
+            <button onClick={() => setReveal((r) => !r)} className="ml-auto flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] text-muted hover:bg-fg/[0.06] hover:text-fg">
+              {reveal ? <EyeOff size={14} /> : <Eye size={14} />} {reveal ? "Hide" : "Show"}
+            </button>
+            <button onClick={() => copy(e.notes, "Note copied")} className="flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] text-muted hover:bg-fg/[0.06] hover:text-fg">
+              <Copy size={14} /> Copy
+            </button>
+          </div>
+          <pre className={clsx("whitespace-pre-wrap break-words rounded-[10px] bg-fg/[0.04] p-4 font-mono text-[14px] leading-relaxed transition", !reveal && "select-none blur-[6px]")}>
+            {e.notes || " "}
+          </pre>
+        </div>
+      ) : (
+        <>
+          <div className="mt-4">
+            {field("Username", e.username, { mono: true })}
+            {field("Password", e.password, { secret: true, mono: true })}
+            {field("Website", e.url)}
+          </div>
+          {e.notes && <p className="mt-4 whitespace-pre-wrap text-[16px] leading-relaxed text-muted">{e.notes}</p>}
+        </>
+      )}
+    </article>
+  );
+}
