@@ -209,10 +209,11 @@ function AutoLayer({ p, theme }: { p: Auto; theme: ThemeInfo }) {
  * Colour block: soft background card (or none) + text colour. Like fenced code, the `::: …` and closing `:::`
  * lines act as top/bottom padding and only show their raw text while the caret is on one of them.
  */
-function ColorLayer({ p, showRaw, dark, rawFence, theme }: { p: Color; showRaw: boolean; dark: boolean; rawFence: number | null; theme: ThemeInfo }) {
+function ColorLayer({ p, dark, rawFence, theme }: { p: Color; dark: boolean; rawFence: number | null; theme: ThemeInfo }) {
   const bg = p.style.bg ? PALETTE[p.style.bg].bg[dark ? 1 : 0] : null;
   const fg = p.style.text ? PALETTE[p.style.text].text[dark ? 1 : 0] : undefined;
-  const raw = showRaw ? "color-mix(in srgb, currentColor 40%, transparent)" : "transparent";
+  // the `::: …` / `:::` marker lines are never shown — they only act as the card's top / bottom padding
+  const raw = "transparent";
   return (
     <span data-colb={p.key} className="relative isolate -mx-4 block px-4" style={{ color: fg }}>
       <span
@@ -273,7 +274,7 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
   const [colors, setColors] = useState<ColorChrome[]>([]);
   const [hoverColor, setHoverColor] = useState<number | null>(null);
   const [activeColor, setActiveColor] = useState<number | null>(null);
-  const [rawColor, setRawColor] = useState<number | null>(null);
+  const lastCaret = useRef(0);
   const [colorMenu, setColorMenu] = useState<number | null>(null);
   const dark = useAppDark();
   const [hover, setHover] = useState<{ href: string; left: number; top: number } | null>(null);
@@ -297,13 +298,29 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
         setActiveBlock(null);
         setRawFence(null);
         setActiveColor(null);
-        setRawColor(null);
         return;
       }
       const at = el.selectionStart;
       const col = piecesRef.current.find((x): x is Color => x.kind === "color" && at >= x.start && at <= x.end - (x.close.endsWith("\n") ? 1 : 0));
       setActiveColor(col ? col.key : null);
-      setRawColor(col && (at < col.start + col.open.length || at >= col.end - col.close.length) ? col.key : null);
+      // Keep the caret off the (invisible) marker lines: move it into the block, or past it when arrowing out.
+      if (col && el.selectionStart === el.selectionEnd) {
+        const bodyStart = col.start + col.open.length;
+        const closeStart = col.end - col.close.length;
+        const contentEnd = closeStart > bodyStart ? closeStart - 1 : bodyStart;
+        const prev = lastCaret.current;
+        let target: number | null = null;
+        if (closeStart > bodyStart) {
+          if (at < bodyStart) target = prev >= bodyStart && prev <= col.end && col.start > 0 ? col.start - 1 : bodyStart;
+          else if (at > contentEnd) target = prev <= contentEnd && prev >= col.start && col.close.endsWith("\n") ? col.end : contentEnd;
+        }
+        if (target !== null && target !== at) {
+          lastCaret.current = target;
+          el.setSelectionRange(target, target);
+          return;
+        }
+      }
+      lastCaret.current = at;
       const hit = codePieces(piecesRef.current).find(
         (x) => at >= x.start && at <= x.end - (x.kind === "fence" ? (x.close.endsWith("\n") ? 1 : 0) : x.trailing.length),
       );
@@ -379,7 +396,7 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
   );
 
   /** Apply text edits natively (keeps ⌘Z) — right-to-left so earlier offsets stay valid. */
-  const applyEdits = (edits: { from: number; to: number; text: string }[]) => {
+  const applyEdits = (edits: { from: number; to: number; text: string }[], caretAfter?: number) => {
     const el = taRef.current;
     if (!el) return;
     let caret = el.selectionStart;
@@ -394,6 +411,7 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
       }
       if (e.from < caret) caret += e.text.length - (Math.min(e.to, caret) - e.from);
     }
+    if (caretAfter !== undefined) caret = caretAfter;
     el.setSelectionRange(caret, caret);
   };
   const pieceByKey = (key: number) => codePieces(piecesRef.current).find((x) => x.key === key);
@@ -435,8 +453,10 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
         }
         let s0 = li;
         let e0 = li;
-        while (s0 > 0 && lines[s0 - 1].trim() && lines[s0].trim()) s0--;
-        while (e0 < lines.length - 1 && lines[e0 + 1].trim() && lines[e0].trim()) e0++;
+        // a paragraph never extends across another block's marker lines (::: / ```)
+        const joinable = (l: string) => !!l.trim() && !/^(:::|```)/.test(l.trim());
+        while (s0 > 0 && joinable(lines[s0 - 1]) && joinable(lines[s0])) s0--;
+        while (e0 < lines.length - 1 && joinable(lines[e0 + 1]) && joinable(lines[e0])) e0++;
         a = lines.slice(0, s0).reduce((n, l) => n + l.length + 1, 0);
         b = lines.slice(0, e0 + 1).reduce((n, l) => n + l.length + 1, 0) - 1;
       } else {
@@ -444,11 +464,15 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
         const nl = v.indexOf("\n", b > a && v[b - 1] === "\n" ? b - 1 : b);
         b = nl === -1 ? v.length : nl;
       }
-      const color = AUTO_ORDER[used % AUTO_ORDER.length];
-      applyEdits([
-        { from: b, to: b, text: "\n:::" },
-        { from: a, to: a, text: `::: ${color}\n` },
-      ]);
+      const header = `::: ${AUTO_ORDER[used % AUTO_ORDER.length]}\n`;
+      // caret lands inside the new block: end of the wrapped text, or the empty line of a new block
+      applyEdits(
+        [
+          { from: b, to: b, text: "\n:::" },
+          { from: a, to: a, text: header },
+        ],
+        b + header.length,
+      );
       return;
     }
     // split: every paragraph of top-level text becomes a block (a short "Heading:" line sticks to what follows)
@@ -468,6 +492,58 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
     }
     if (edits.length) applyEdits(edits);
   };
+  /**
+   * Backspace / Delete around block markers (colour blocks and ```fences```), like Notion:
+   *  - deleting the last character of a block, or pressing either key in an empty block, removes the block
+   *  - Backspace at the very start of the content / Delete at the very end does nothing, instead of merging the
+   *    text into the `::: yellow` / ``` marker lines (which would break the block)
+   * Returns true when it handled the key.
+   */
+  const blockDeleteKey = (e: React.KeyboardEvent<HTMLTextAreaElement>): boolean => {
+    if ((e.key !== "Backspace" && e.key !== "Delete") || e.altKey || e.metaKey || e.ctrlKey) return false;
+    const el = e.currentTarget;
+    const v = el.value;
+    const a = el.selectionStart;
+    const b = el.selectionEnd;
+    type Span = { start: number; end: number; bodyStart: number; bodyEnd: number };
+    const spans: Span[] = [];
+    for (const p of piecesRef.current) {
+      if (p.kind === "color") {
+        // innermost first: a fence inside this colour block wins
+        for (const q of p.inner) if (q.kind === "fence") spans.push({ start: q.start, end: q.end, bodyStart: q.start + q.open.length, bodyEnd: q.end - q.close.length });
+        spans.push({ start: p.start, end: p.end, bodyStart: p.start + p.open.length, bodyEnd: p.end - p.close.length });
+      } else if (p.kind === "fence") spans.push({ start: p.start, end: p.end, bodyStart: p.start + p.open.length, bodyEnd: p.end - p.close.length });
+    }
+    // the content between the markers, without the newline that precedes the closing marker
+    const span = spans.find((x) => a >= x.start && b <= x.end - (v[x.end - 1] === "\n" ? 1 : 0));
+    if (!span) return false;
+    const contentEnd = span.bodyEnd > span.bodyStart && v[span.bodyEnd - 1] === "\n" ? span.bodyEnd - 1 : span.bodyEnd;
+    const body = v.slice(span.bodyStart, contentEnd);
+    const removeBlock = () => {
+      e.preventDefault();
+      applyEdits([{ from: span.start, to: span.end, text: "" }]);
+      return true;
+    };
+    if (!body.trim()) return removeBlock();
+    // what the content would be after this key press (only when the change stays inside the content)
+    let from = a;
+    let to = b;
+    if (a === b) {
+      if (e.key === "Backspace") from = a - 1;
+      else to = b + 1;
+    }
+    if (from >= span.bodyStart && to <= contentEnd) {
+      const after = body.slice(0, from - span.bodyStart) + body.slice(to - span.bodyStart);
+      return after.trim() ? false : removeBlock();
+    }
+    // at the content's edge the key would merge text into a marker line → ignore it
+    if (a === b && ((e.key === "Backspace" && a === span.bodyStart) || (e.key === "Delete" && a === contentEnd))) {
+      e.preventDefault();
+      return true;
+    }
+    return false;
+  };
+
   const runRef = useRef(runBlockCommand);
   runRef.current = runBlockCommand;
   useEffect(() => {
@@ -537,7 +613,7 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
         ) : (
           pieces.map((p) =>
             p.kind === "color" ? (
-              <ColorLayer key={`c${p.key}`} p={p} showRaw={rawColor === p.key} dark={dark} rawFence={rawFence} theme={theme} />
+              <ColorLayer key={`c${p.key}`} p={p} dark={dark} rawFence={rawFence} theme={theme} />
             ) : (
               <Pieces key={`p${p.kind}${p.start}`} pieces={[p]} rawFence={rawFence} theme={theme} />
             ),
@@ -561,6 +637,7 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
             runBlockCommand("wrap");
             return;
           }
+          if (!readOnly && blockDeleteKey(e)) return;
           onKeyDown?.(e);
         }}
         onPaste={onPaste}

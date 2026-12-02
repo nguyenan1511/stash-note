@@ -520,7 +520,7 @@ export function SketchMindmap({
       </div>
 
       {lightbox && (
-        <div className="animate-fade fixed inset-0 z-[60] flex flex-col bg-black/80 backdrop-blur-xl" onClick={() => setLightbox(null)}>
+        <div className="animate-fade fixed inset-0 z-[60] flex flex-col bg-black/85" onClick={() => setLightbox(null)}>
           <div className="flex items-center gap-2 p-3 text-white">
             <span className="truncate font-hand text-[18px]">{lightbox.label || "Screenshot"}</span>
             <button onClick={() => setLightbox(null)} className="ml-auto grid h-10 w-10 place-items-center rounded-full hover:bg-white/10" aria-label="Close"><X size={20} /></button>

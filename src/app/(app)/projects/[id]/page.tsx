@@ -390,8 +390,8 @@ function Workspace() {
       </Modal>
 
       {/* Notes window — macOS Notes main area, fills the remaining height */}
-      <div className="glass grid min-h-[60vh] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-[16px] md:min-h-0 md:flex-1 md:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]">
-        <section className="min-h-0 border-line md:border-r">
+      <div className="glass grid min-h-[60vh] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-[16px] md:min-h-0 md:flex-1 md:grid-cols-[minmax(260px,320px)_minmax(0,1fr)] md:nolist:grid-cols-[minmax(0,1fr)]">
+        <section className="min-h-0 border-line md:border-r md:nolist:hidden">
           <NoteList
             notes={shown}
             selectedId={selected?.id ?? null}

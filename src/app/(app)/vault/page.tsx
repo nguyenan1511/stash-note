@@ -92,7 +92,7 @@ export default function VaultPage() {
       ) : (
         <>
           {/* The main way to add things: one line, Enter. */}
-          <div className="sticky top-0 z-[5] -mx-1.5 -mt-1.5 bg-[var(--glass-strong)] backdrop-blur-xl">
+          <div className="glass-solid sticky top-0 z-[5] -mx-1.5 -mt-1.5">
             <QuickSave onSaved={(id) => { setFilter("all"); setQ(""); setJustSaved(id); }} />
           </div>
           {loading ? (

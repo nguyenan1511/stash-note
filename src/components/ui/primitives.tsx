@@ -46,7 +46,7 @@ export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTML
     <input
       ref={ref}
       className={clsx(
-        "h-11 w-full rounded-[11px] border border-line bg-panel px-3.5 text-[16px] outline-none backdrop-blur-md transition placeholder:text-faint focus:border-accent focus:ring-4 focus:ring-accent/15 sm:text-[15px]",
+        "h-11 w-full rounded-[11px] border border-line bg-panel px-3.5 text-[16px] outline-none transition placeholder:text-faint focus:border-accent focus:ring-4 focus:ring-accent/15 sm:text-[15px]",
         className,
       )}
       {...props}
@@ -60,7 +60,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttrib
       <textarea
         ref={ref}
         className={clsx(
-          "w-full rounded-[11px] border border-line bg-panel px-3.5 py-2.5 text-[16px] outline-none backdrop-blur-md transition placeholder:text-faint focus:border-accent focus:ring-4 focus:ring-accent/15 sm:text-[15px]",
+          "w-full rounded-[11px] border border-line bg-panel px-3.5 py-2.5 text-[16px] outline-none transition placeholder:text-faint focus:border-accent focus:ring-4 focus:ring-accent/15 sm:text-[15px]",
           className,
         )}
         {...props}

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import {
-  Blocks, ChevronLeft, Copy, Download, ExternalLink, Eye, EyeOff, Folder, Rows3, Sparkles, SquareDashed, Users, ImagePlus, KeyRound, Lock, LockOpen, Pencil, Pin, PinOff, SquarePen, Trash2, Type,
+  Blocks, ChevronLeft, PanelLeftOpen, Copy, Download, ExternalLink, Eye, EyeOff, Folder, Rows3, Sparkles, SquareDashed, Users, ImagePlus, KeyRound, Lock, LockOpen, Pencil, Pin, PinOff, SquarePen, Trash2, Type,
 } from "lucide-react";
 import { Button, MenuItem, Popover } from "../ui/primitives";
 import { useCopy } from "../ui/toast";
@@ -13,6 +13,8 @@ import { longDate, noteTitle, type NoteRef } from "./model";
 import { isUrlLike, safeHref } from "@/lib/parse";
 import { Favicon, useLinkMeta } from "../link-meta";
 import { LiveEditor, blockCommand } from "./live-editor";
+import { toggleUiPref } from "@/lib/ui-prefs";
+import { stripBlockMarkers } from "@/lib/blocks";
 import { secretKind, type Item, type VaultEntry } from "@/lib/api";
 
 type Props = {
@@ -51,6 +53,15 @@ export function NoteDetail(p: Props) {
       <div className="flex items-center gap-0.5 border-b border-line px-2 py-2">
         <button onClick={p.onBack} className="press flex h-9 items-center gap-0.5 rounded-[8px] pr-2 text-[16px] font-medium md:hidden">
           <ChevronLeft size={24} /> <span className="max-w-[40vw] truncate">{p.projectName}</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => toggleUiPref("nolist", false)}
+          title="Show note list (⌘⇧\\)"
+          aria-label="Show note list"
+          className="press hidden h-8 w-8 shrink-0 place-items-center rounded-[8px] text-muted hover:bg-fg/[0.07] hover:text-fg md:nolist:grid"
+        >
+          <PanelLeftOpen size={16} />
         </button>
         <div className="flex-1" />
         {note && (
@@ -104,7 +115,7 @@ export function NoteDetail(p: Props) {
               </ToolButton>
             )}
             {item && item.type !== "image" && (
-              <ToolButton label="Copy content" onClick={() => copy(item.content)}>
+              <ToolButton label="Copy content" onClick={() => copy(stripBlockMarkers(item.content))}>
                 <Copy size={17} />
               </ToolButton>
             )}

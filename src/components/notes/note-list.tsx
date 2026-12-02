@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import clsx from "clsx";
-import { Code2, Link2, ListFilter, Lock, Search, SquarePen, Users } from "lucide-react";
+import { Code2, Link2, ListFilter, Lock, PanelLeftClose, Search, SquarePen, Users } from "lucide-react";
+import { toggleUiPref } from "@/lib/ui-prefs";
 import { MenuItem, Popover } from "../ui/primitives";
 import { Favicon } from "../link-meta";
 import { safeHref } from "@/lib/parse";
@@ -32,6 +33,15 @@ export function NoteList({
     <div className="flex h-full min-h-0 flex-col">
       {/* Toolbar: search · group · compose */}
       <div className="flex items-center gap-1 border-b border-line px-2 py-2">
+        <button
+          type="button"
+          onClick={() => toggleUiPref("nolist", true)}
+          title="Hide note list (⌘⇧\\)"
+          aria-label="Hide note list"
+          className="press hidden h-8 w-8 shrink-0 place-items-center rounded-[8px] text-muted hover:bg-fg/[0.07] hover:text-fg md:grid"
+        >
+          <PanelLeftClose size={16} />
+        </button>
         <div className="relative min-w-0 flex-1">
           <Search size={14} className="absolute left-2.5 top-2.5 text-faint" />
           <input

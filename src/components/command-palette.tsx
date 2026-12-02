@@ -1,5 +1,6 @@
 "use client";
 
+import { stripMarkup } from "@/lib/markdown";
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
@@ -45,8 +46,8 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         out.push({
           key: "i" + i.id,
           icon: <I size={16} className="text-muted" />,
-          title: i.label || i.content.slice(0, 80),
-          sub: `${i.project.name}${i.label ? " · " + i.content.slice(0, 60) : ""}`,
+          title: i.label || stripMarkup(i.content).trim().slice(0, 80),
+          sub: `${i.project.name}${i.label ? " · " + stripMarkup(i.content).trim().slice(0, 60) : ""}`,
           go: () => router.push(`/projects/${i.projectId}?n=${i.id}`),
         });
       });

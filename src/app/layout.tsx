@@ -1,3 +1,4 @@
+import { PREFS_SCRIPT } from "@/lib/ui-prefs";
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Sriracha } from "next/font/google";
 import { Providers } from "@/components/providers";
@@ -35,6 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: PREFS_SCRIPT }} />
       </head>
       <body className={`${inter.variable} ${mono.variable} ${hand.variable} font-sans antialiased`}>
         {/* Shared filter that makes strokes look hand-drawn (DESIGN.md §3) */}

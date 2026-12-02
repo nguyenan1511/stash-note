@@ -5,7 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import useSWR from "swr";
 import clsx from "clsx";
-import { FolderKanban, KeyRound, LogOut, Menu, Moon, Plus, Search, Settings, Sun, X, Lock, Pin, Users } from "lucide-react";
+import { FolderKanban, KeyRound, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Sun, X, Lock, Pin, Users } from "lucide-react";
+import { toggleUiPref } from "@/lib/ui-prefs";
 import { api, type Project, type SharedNote } from "@/lib/api";
 import { useVault } from "./vault-context";
 import { CommandPalette } from "./command-palette";
@@ -25,23 +26,28 @@ export function Shell({ username, children }: { username: string; children: Reac
         e.preventDefault();
         setPalette((p) => !p);
       }
+      // ⌘\ sidebar ⇄ icon rail · ⌘⇧\ show / hide the note list
+      if ((e.metaKey || e.ctrlKey) && (e.key === "\\" || e.code === "Backslash")) {
+        e.preventDefault();
+        toggleUiPref(e.shiftKey ? "nolist" : "rail");
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const sidebar = (
-    <Sidebar username={username} onSearch={() => setPalette(true)} onNewProject={() => setCreating(true)} />
+  const sidebar = (rail: boolean) => (
+    <Sidebar username={username} rail={rail} onSearch={() => setPalette(true)} onNewProject={() => setCreating(true)} />
   );
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[260px_1fr]">
+    <div className="min-h-dvh lg:grid lg:grid-cols-[260px_minmax(0,1fr)] lg:rail:grid-cols-[68px_minmax(0,1fr)]">
       <aside className="sticky top-0 hidden h-dvh p-2.5 pr-0 lg:block">
-        <div className="glass h-full overflow-hidden rounded-[18px]">{sidebar}</div>
+        <div className="glass h-full overflow-hidden rounded-[18px]">{sidebar(true)}</div>
       </aside>
 
       {/* Mobile top bar */}
-      <header className="glass sticky top-0 z-30 flex items-center gap-2 !border-x-0 !border-t-0 px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] lg:hidden">
+      <header className="glass glass-solid sticky top-0 z-30 flex items-center gap-2 !border-x-0 !border-t-0 px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] lg:hidden">
         <button onClick={() => setDrawer(true)} className="press grid h-11 w-11 place-items-center rounded-full hover:bg-fg/[0.06]" aria-label="Menu">
           <Menu size={20} />
         </button>
@@ -68,7 +74,7 @@ export function Shell({ username, children }: { username: string; children: Reac
             >
               <X size={18} />
             </button>
-            {sidebar}
+            {sidebar(false)}
           </div>
         </div>
       )}
@@ -81,7 +87,10 @@ export function Shell({ username, children }: { username: string; children: Reac
   );
 }
 
-function Sidebar({ username, onSearch, onNewProject }: { username: string; onSearch: () => void; onNewProject: () => void }) {
+/** `rail` = this instance may collapse to icons (desktop). The mobile drawer always shows labels. */
+function Sidebar({ username, rail, onSearch, onNewProject }: { username: string; rail: boolean; onSearch: () => void; onNewProject: () => void }) {
+  // classes that only apply while collapsed to the icon rail
+  const r = (cls: string) => (rail ? cls : "");
   const pathname = usePathname();
   const router = useRouter();
   const { key, lock } = useVault();
@@ -93,7 +102,11 @@ function Sidebar({ username, onSearch, onNewProject }: { username: string; onSea
   const toggleTheme = () => {
     const next = !dark;
     setDark(next);
-    document.documentElement.classList.toggle("dark", next);
+    const root = document.documentElement;
+    root.classList.add("theme-switching");
+    root.classList.toggle("dark", next);
+    // re-enable transitions after the new colours have painted
+    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("theme-switching")));
     try {
       localStorage.setItem("theme", next ? "dark" : "light");
     } catch {}
@@ -111,31 +124,49 @@ function Sidebar({ username, onSearch, onNewProject }: { username: string; onSea
     return (
       <Link
         href={href}
+        title={label}
         className={clsx(
           "press flex h-9 items-center gap-2.5 rounded-[10px] px-2.5 text-[14px] transition",
+          r("rail:justify-center rail:px-0"),
           active ? "bg-accent-soft font-semibold text-fg" : "text-muted hover:bg-fg/[0.05] hover:text-fg",
         )}
       >
-        <Icon size={16} />
-        {label}
-        {extra}
+        <Icon size={16} className="shrink-0" />
+        <span className={clsx("truncate", r("rail:hidden"))}>{label}</span>
+        {extra && <span className={clsx("ml-auto flex", r("rail:hidden"))}>{extra}</span>}
       </Link>
     );
   };
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2 px-4 pb-3 pt-4 text-[17px] font-semibold tracking-[-0.02em]">
-        <img src="/icon.svg" alt="" className="h-6 w-6 dark:invert" /> Stash
+      <div className={clsx("flex items-center gap-2 px-4 pb-3 pt-4 text-[17px] font-semibold tracking-[-0.02em]", r("rail:flex-col rail:px-0 rail:pt-3.5"))}>
+        <img src="/icon.svg" alt="" className="h-6 w-6 dark:invert" />
+        <span className={r("rail:hidden")}>Stash</span>
+        {rail && (
+          <button
+            onClick={() => toggleUiPref("rail")}
+            className="press ml-auto grid h-8 w-8 place-items-center rounded-[8px] text-faint hover:bg-fg/[0.06] hover:text-fg rail:ml-0"
+            title="Collapse / expand sidebar (⌘\\)"
+            aria-label="Toggle sidebar"
+          >
+            <PanelLeftClose size={16} className="rail:hidden" />
+            <PanelLeftOpen size={16} className="hidden rail:block" />
+          </button>
+        )}
       </div>
 
-      <div className="px-2.5">
+      <div className={clsx("px-2.5", r("rail:flex rail:justify-center"))}>
         <button
           onClick={onSearch}
-          className="press flex h-9 w-full items-center gap-2 rounded-full border border-line bg-panel px-3 text-[13px] text-faint transition hover:text-muted"
+          title="Search everything (⌘K)"
+          className={clsx(
+            "press flex h-9 w-full items-center gap-2 rounded-full border border-line bg-panel px-3 text-[13px] text-faint transition hover:text-muted",
+            r("rail:w-9 rail:justify-center rail:px-0"),
+          )}
         >
-          <Search size={14} /> Search everything
-          <kbd className="ml-auto hidden rounded-md bg-fg/[0.06] px-1.5 py-0.5 font-sans text-[11px] sm:block">⌘K</kbd>
+          <Search size={14} className="shrink-0" /> <span className={r("rail:hidden")}>Search everything</span>
+          <kbd className={clsx("ml-auto hidden rounded-md bg-fg/[0.06] px-1.5 py-0.5 font-sans text-[11px] sm:block", r("rail:!hidden"))}>⌘K</kbd>
         </button>
       </div>
 
@@ -145,9 +176,9 @@ function Sidebar({ username, onSearch, onNewProject }: { username: string; onSea
         {nav("/shared", "Shared with me", Users, shared?.length ? <span className="ml-auto text-[12px] font-normal tabular-nums text-faint">{shared.length}</span> : undefined)}
       </nav>
 
-      <div className="mt-5 flex items-center justify-between px-4 text-[12px] font-semibold text-faint">
-        Projects
-        <button onClick={onNewProject} className="press grid h-7 w-7 place-items-center rounded-full hover:bg-fg/[0.06] hover:text-fg" aria-label="New project">
+      <div className={clsx("mt-5 flex items-center justify-between px-4 text-[12px] font-semibold text-faint", r("rail:justify-center rail:border-t rail:border-line rail:px-0 rail:pt-2"))}>
+        <span className={r("rail:hidden")}>Projects</span>
+        <button title="New project" onClick={onNewProject} className="press grid h-7 w-7 place-items-center rounded-full hover:bg-fg/[0.06] hover:text-fg" aria-label="New project">
           <Plus size={15} />
         </button>
       </div>
@@ -159,27 +190,29 @@ function Sidebar({ username, onSearch, onNewProject }: { username: string; onSea
             <Link
               key={p.id}
               href={`/projects/${p.id}`}
+              title={p.name}
               className={clsx(
                 "press group flex h-9 items-center gap-2.5 rounded-[10px] px-2.5 text-[14px] transition",
+                r("rail:justify-center rail:px-0"),
                 active ? "bg-accent-soft font-semibold text-fg" : "text-muted hover:bg-fg/[0.05] hover:text-fg",
               )}
             >
               <ProjectIcon value={p.icon} size={15} className="shrink-0" />
-              <span className="truncate">{p.name}</span>
-              {p.pinned && <Pin size={11} className="shrink-0 text-faint" />}
-              <span className="ml-auto shrink-0 text-[12px] font-normal tabular-nums text-faint">{count}</span>
+              <span className={clsx("truncate", r("rail:hidden"))}>{p.name}</span>
+              {p.pinned && <Pin size={11} className={clsx("shrink-0 text-faint", r("rail:hidden"))} />}
+              <span className={clsx("ml-auto shrink-0 text-[12px] font-normal tabular-nums text-faint", r("rail:hidden"))}>{count}</span>
             </Link>
           );
         })}
-        {projects?.length === 0 && <p className="px-2.5 py-2 text-[13px] text-faint">No projects yet</p>}
+        {projects?.length === 0 && <p className={clsx("px-2.5 py-2 text-[13px] text-faint", r("rail:hidden"))}>No projects yet</p>}
       </div>
 
-      <div className="border-t border-line p-2.5">
+      <div className={clsx("border-t border-line p-2.5", r("rail:px-2"))}>
         {nav("/settings", "Settings", Settings)}
-        <div className="mt-1.5 flex items-center gap-2 px-1">
-          <div className="grid h-8 w-8 place-items-center rounded-full bg-fg text-[13px] font-semibold uppercase text-bg">{username[0]}</div>
-          <span className="truncate text-[13px] font-medium">{username}</span>
-          <button onClick={toggleTheme} className="press ml-auto grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-fg/[0.06] hover:text-fg" aria-label="Toggle theme">
+        <div className={clsx("mt-1.5 flex items-center gap-2 px-1", r("rail:flex-col rail:gap-1 rail:px-0"))}>
+          <div title={username} className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-fg text-[13px] font-semibold uppercase text-bg">{username[0]}</div>
+          <span className={clsx("truncate text-[13px] font-medium", r("rail:hidden"))}>{username}</span>
+          <button onClick={toggleTheme} title="Light / dark" className={clsx("press ml-auto grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-fg/[0.06] hover:text-fg", r("rail:ml-0"))} aria-label="Toggle theme">
             {dark ? <Sun size={15} /> : <Moon size={15} />}
           </button>
           <button onClick={logout} className="press grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-fg/[0.06] hover:text-danger" aria-label="Sign out">
