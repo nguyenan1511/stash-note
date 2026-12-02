@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import clsx from "clsx";
-import { Code2, Link2, ListFilter, Lock, Search, SquarePen } from "lucide-react";
+import { Code2, Link2, ListFilter, Lock, Search, SquarePen, Users } from "lucide-react";
 import { MenuItem, Popover } from "../ui/primitives";
 import { Favicon } from "../link-meta";
 import { safeHref } from "@/lib/parse";
@@ -93,6 +93,7 @@ function NoteRow({ note, active, last, onClick }: { note: NoteRef; active: boole
             {kind === "link" && note.kind === "item" && (safeHref(note.item.content) ? <Favicon url={safeHref(note.item.content)!} size={14} /> : <Link2 size={12} className="shrink-0 text-faint" />)}
             {kind === "code" && <Code2 size={12} className="shrink-0 text-faint" />}
             <span className="truncate text-[14px] font-semibold leading-snug md:text-[13.5px]">{noteTitle(note)}</span>
+            {note.kind === "item" && !!note.item._count?.shares && <Users size={12} className="shrink-0 text-faint" aria-label="Shared" />}
           </div>
           <div className="mt-0.5 flex gap-2 text-[13px] leading-snug md:text-[12.5px]">
             <span className={clsx("shrink-0", active ? "text-fg/80" : "text-fg/70")}>{shortDate(note.updatedAt)}</span>

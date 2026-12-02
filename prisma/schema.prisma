@@ -29,6 +29,8 @@ model User {
   vaultItems VaultItem[]
   files      FileBlob[]
   linkMetas  LinkMeta[]
+  sharesOwned    ItemShare[] @relation("SharesOwned")
+  sharesReceived ItemShare[] @relation("SharesReceived")
 }
 
 model Session {
@@ -75,8 +77,26 @@ model Item {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  shares ItemShare[]
+
   @@index([projectId])
   @@index([userId])
+}
+
+// Read-only share of one note with another user. Deleting the note, the owner or the recipient removes it.
+model ItemShare {
+  id        String   @id @default(cuid())
+  itemId    String
+  item      Item     @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  ownerId   String
+  owner     User     @relation("SharesOwned", fields: [ownerId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation("SharesReceived", fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([itemId, userId])
+  @@index([userId])
+  @@index([ownerId])
 }
 
 model FileBlob {

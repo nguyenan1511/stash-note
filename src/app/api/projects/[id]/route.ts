@@ -18,6 +18,7 @@ export const GET = handler(async (_req: Request, { params }: Ctx) => {
   const items = await db.item.findMany({
     where: { projectId: id, userId: u.id },
     orderBy: [{ pinned: "desc" }, { position: "asc" }, { createdAt: "asc" }],
+    include: { _count: { select: { shares: true } } },
   });
   return json({ ...project, items });
 });

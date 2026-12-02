@@ -5,8 +5,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import useSWR from "swr";
 import clsx from "clsx";
-import { FolderKanban, KeyRound, LogOut, Menu, Moon, Plus, Search, Settings, Sun, X, Lock, Pin } from "lucide-react";
-import { api, type Project } from "@/lib/api";
+import { FolderKanban, KeyRound, LogOut, Menu, Moon, Plus, Search, Settings, Sun, X, Lock, Pin, Users } from "lucide-react";
+import { api, type Project, type SharedNote } from "@/lib/api";
 import { useVault } from "./vault-context";
 import { CommandPalette } from "./command-palette";
 import { ProjectDialog } from "./project-dialog";
@@ -86,6 +86,7 @@ function Sidebar({ username, onSearch, onNewProject }: { username: string; onSea
   const router = useRouter();
   const { key, lock } = useVault();
   const { data: projects } = useSWR<Project[]>("/api/projects");
+  const { data: shared } = useSWR<SharedNote[]>("/api/shared");
   const [dark, setDark] = useState(false);
   useEffect(() => setDark(document.documentElement.classList.contains("dark")), []);
 
@@ -141,6 +142,7 @@ function Sidebar({ username, onSearch, onNewProject }: { username: string; onSea
       <nav className="mt-3 space-y-0.5 px-2.5">
         {nav("/projects", "All projects", FolderKanban)}
         {nav("/vault", "Password vault", KeyRound, key ? undefined : <Lock size={12} className="ml-auto text-faint" />)}
+        {nav("/shared", "Shared with me", Users, shared?.length ? <span className="ml-auto text-[12px] font-normal tabular-nums text-faint">{shared.length}</span> : undefined)}
       </nav>
 
       <div className="mt-5 flex items-center justify-between px-4 text-[12px] font-semibold text-faint">

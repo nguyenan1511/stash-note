@@ -15,6 +15,7 @@ import { ImportDialog } from "@/components/project/import-dialog";
 import { Composer, type Draft } from "@/components/project/composer";
 import { SketchMindmap } from "@/components/project/sketch-mindmap";
 import { AutoCleanDialog } from "@/components/notes/auto-clean-dialog";
+import { ShareDialog } from "@/components/notes/share-dialog";
 import { NoteList } from "@/components/notes/note-list";
 import { NoteDetail } from "@/components/notes/note-detail";
 import { buildNotes, noteTitle, type GroupBy, type NoteRef } from "@/components/notes/model";
@@ -62,6 +63,7 @@ function Workspace() {
   const [menu, setMenu] = useState(false);
   const [adding, setAdding] = useState(false);
   const [cleaning, setCleaning] = useState<Item | null>(null);
+  const [sharing, setSharing] = useState<Item | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   const [editingProject, setEditingProject] = useState(false);
   const [confirm, setConfirm] = useState<null | { kind: "project" } | { kind: "note"; note: NoteRef }>(null);
@@ -277,6 +279,7 @@ function Workspace() {
         onAttach={(files) => attach(files)}
         onEditSecret={(entry) => setSecretDialog({ entry })}
         onAutoClean={(it) => setCleaning(it)}
+        onShare={(it) => setSharing(it)}
       />
     </section>
   );
@@ -402,6 +405,7 @@ function Workspace() {
       </div>
 
       {!desktop && selected && createPortal(detailPane, document.body)}
+      <ShareDialog open={!!sharing} onClose={() => setSharing(null)} item={sharing ? items.find((i) => i.id === sharing.id) ?? sharing : null} projectUrl={url} />
       <AutoCleanDialog
         open={!!cleaning}
         onClose={() => setCleaning(null)}

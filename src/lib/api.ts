@@ -47,6 +47,22 @@ export type Item = {
   position: number;
   createdAt: string;
   updatedAt: string;
+  _count?: { shares: number };
+};
+
+/** A note someone else shared with me (read-only). */
+export type SharedNote = {
+  id: string;
+  type: Item["type"];
+  label: string;
+  section: string;
+  updatedAt: string;
+  sharedAt: string;
+  owner: string;
+  project: { name: string; icon: string };
+  preview?: string;
+  fileId?: string | null;
+  content?: string;
 };
 
 export type Me = {

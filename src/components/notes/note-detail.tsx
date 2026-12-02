@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import {
-  ChevronLeft, Copy, Download, ExternalLink, Eye, EyeOff, Folder, Sparkles, ImagePlus, KeyRound, Lock, LockOpen, Pencil, Pin, PinOff, SquarePen, Trash2, Type,
+  ChevronLeft, Copy, Download, ExternalLink, Eye, EyeOff, Folder, Sparkles, Users, ImagePlus, KeyRound, Lock, LockOpen, Pencil, Pin, PinOff, SquarePen, Trash2, Type,
 } from "lucide-react";
 import { Button, MenuItem, Popover } from "../ui/primitives";
 import { useCopy } from "../ui/toast";
@@ -27,6 +27,7 @@ type Props = {
   onAttach: (files: File[]) => void;
   onEditSecret: (entry: VaultEntry) => void;
   onAutoClean: (item: Item) => void;
+  onShare: (item: Item) => void;
 };
 
 export function NoteDetail(p: Props) {
@@ -66,6 +67,14 @@ export function NoteDetail(p: Props) {
                   <MenuItem checked={item.type === "code"} onClick={() => { setFormatMenu(false); p.onSave(item, { type: "code" }); }}>Monospaced</MenuItem>
                 </Popover>
               </div>
+            )}
+            {item && (
+              <ToolButton label={item._count?.shares ? `Shared with ${item._count.shares}` : "Share with someone"} onClick={() => p.onShare(item)} active={!!item._count?.shares}>
+                <span className="relative">
+                  <Users size={17} />
+                  {!!item._count?.shares && <span className="absolute -right-2 -top-1.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-accent px-0.5 text-[9px] font-semibold text-on-accent">{item._count.shares}</span>}
+                </span>
+              </ToolButton>
             )}
             {item && item.type !== "image" && item.content.trim() && (
               <ToolButton label="Auto clean — split this note into Links, Keys, Accounts…" onClick={() => p.onAutoClean(item)}>

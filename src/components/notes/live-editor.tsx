@@ -178,11 +178,13 @@ type Props = {
   autoFocus?: boolean;
   /** Whole note is code ("Monospaced" format). */
   wholeCode?: boolean;
+  /** View only (shared notes): no typing, no block edits — links, copy and highlighting still work. */
+  readOnly?: boolean;
 };
 
 type BlockChrome = { key: number; top: number; height: number; label: string; code: string; fenced: boolean };
 
-export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEditor({ value, onChange, onKeyDown, onPaste, placeholder, autoFocus, wholeCode }, ref) {
+export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEditor({ value, onChange, onKeyDown, onPaste, placeholder, autoFocus, wholeCode, readOnly }, ref) {
   const taRef = useRef<HTMLTextAreaElement>(null);
   useImperativeHandle(ref, () => taRef.current!, []);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -377,6 +379,7 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
       <textarea
         ref={taRef}
         value={value}
+        readOnly={readOnly}
         autoFocus={autoFocus}
         spellCheck={false}
         placeholder={placeholder}
@@ -408,6 +411,7 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
             block={b}
             theme={theme}
             open={open}
+            readOnly={readOnly}
             onOpen={(kind) => setMenu(kind ? { key: b.key, kind } : null)}
             onCopy={() => copy(b.code, "Code copied")}
             onLang={(tag) => {
@@ -440,7 +444,9 @@ function BlockToolbar({
   onCopy,
   onLang,
   onUnwrap,
+  readOnly,
 }: {
+  readOnly?: boolean;
   block: BlockChrome;
   theme: ThemeInfo;
   open: "lang" | "more" | null;
@@ -477,9 +483,13 @@ function BlockToolbar({
       onMouseDown={(e) => e.target instanceof HTMLInputElement || e.preventDefault()}
     >
       <div className="flex items-center gap-0.5 rounded-[8px] p-[3px] text-[12.5px] shadow-[0_4px_14px_-6px_rgba(0,0,0,0.35)]" style={pill}>
-        <button type="button" onClick={() => onOpen(open === "lang" ? null : "lang")} className={clsx(btn, "gap-1 px-2")}>
-          {b.label} <ChevronDown size={13} className="opacity-70" />
-        </button>
+        {readOnly ? (
+          <span className="px-2">{b.label}</span>
+        ) : (
+          <button type="button" onClick={() => onOpen(open === "lang" ? null : "lang")} className={clsx(btn, "gap-1 px-2")}>
+            {b.label} <ChevronDown size={13} className="opacity-70" />
+          </button>
+        )}
         <span className="mx-0.5 h-4 w-px" style={{ background: theme.dark ? "rgba(255,255,255,0.12)" : "rgba(55,53,47,0.15)" }} />
         <button
           type="button"
@@ -493,9 +503,11 @@ function BlockToolbar({
         >
           {copied ? <Check size={14} /> : <Copy size={14} />}
         </button>
-        <button type="button" title="More" onClick={() => onOpen(open === "more" ? null : "more")} className={clsx(btn, "w-[26px] justify-center")}>
-          <MoreHorizontal size={15} />
-        </button>
+        {!readOnly && (
+          <button type="button" title="More" onClick={() => onOpen(open === "more" ? null : "more")} className={clsx(btn, "w-[26px] justify-center")}>
+            <MoreHorizontal size={15} />
+          </button>
+        )}
       </div>
 
       {open === "lang" && <LangMenu current={b.label} onPick={onLang} />}
