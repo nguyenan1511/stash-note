@@ -1,0 +1,8 @@
+# Never upload local secrets or local data
+.env
+.env.*
+!.env.example
+prisma/*.db*
+# Build output / deps are produced on Vercel
+.next
+node_modules

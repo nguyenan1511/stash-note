@@ -46,7 +46,7 @@ export function Shell({ username, children }: { username: string; children: Reac
           <Menu size={20} />
         </button>
         <Link href="/projects" className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.02em]">
-          <img src="/icon.svg" alt="" className="h-6 w-6" /> Stash
+          <img src="/icon.svg" alt="" className="h-6 w-6 dark:invert" /> Stash
         </Link>
         <button
           onClick={() => setPalette(true)}
@@ -125,7 +125,7 @@ function Sidebar({ username, onSearch, onNewProject }: { username: string; onSea
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2 px-4 pb-3 pt-4 text-[17px] font-semibold tracking-[-0.02em]">
-        <img src="/icon.svg" alt="" className="h-6 w-6" /> Stash
+        <img src="/icon.svg" alt="" className="h-6 w-6 dark:invert" /> Stash
       </div>
 
       <div className="px-2.5">
