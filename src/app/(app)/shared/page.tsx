@@ -4,7 +4,8 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import useSWR from "swr";
 import clsx from "clsx";
-import { ChevronLeft, Code2, Eye, Image as ImageIcon, Link2, Users } from "lucide-react";
+import { ChevronLeft, Code2, Eye, Image as ImageIcon, Link2, ListTodo, Users } from "lucide-react";
+import Link from "next/link";
 import { Empty } from "@/components/ui/primitives";
 import { FrameSearch, PageFrame } from "@/components/page-frame";
 import { LiveEditor } from "@/components/notes/live-editor";
@@ -21,6 +22,8 @@ export default function SharedPage() {
   );
 }
 
+type SharedTaskList = { projectId: string; name: string; icon: string; owner: string; open: number; sharedAt: string };
+
 const title = (n: SharedNote) => n.label || stripMarkup(n.preview ?? "").split("\n")[0] || (n.type === "image" ? "Image" : "Untitled");
 const ICON = { link: Link2, code: Code2, image: ImageIcon, text: null } as const;
 
@@ -28,6 +31,7 @@ function Shared() {
   const router = useRouter();
   const search = useSearchParams();
   const { data: list } = useSWR<SharedNote[]>("/api/shared");
+  const { data: lists } = useSWR<SharedTaskList[]>("/api/shared/tasks");
   const [q, setQ] = useState("");
   const selectedId = search.get("n");
   const select = (id: string | null) => router.replace(id ? `/shared?n=${id}` : "/shared", { scroll: false });
@@ -49,19 +53,46 @@ function Shared() {
     <PageFrame
       icon={<Users size={16} />}
       title="Shared with me"
-      subtitle={list ? `${list.length} note${list.length === 1 ? "" : "s"} from ${owners} ${owners === 1 ? "person" : "people"} · view only` : "Loading…"}
+      subtitle={
+        list
+          ? `${list.length} note${list.length === 1 ? "" : "s"}${lists?.length ? ` · ${lists.length} task list${lists.length === 1 ? "" : "s"}` : ""} from ${owners} ${owners === 1 ? "person" : "people"} · view only`
+          : "Loading…"
+      }
       toolbar={<FrameSearch value={q} onChange={setQ} placeholder="Search shared notes" />}
       panelClassName="!overflow-hidden"
     >
-      {list && list.length === 0 ? (
+      {list && list.length === 0 && lists && lists.length === 0 ? (
         <div className="grid h-full place-items-center p-6">
           <Empty icon={<Users size={22} />} title="Nothing shared with you yet">
-            When someone shares a note with your username, it shows up here.
+            When someone shares a note or a task list with your username, it shows up here.
           </Empty>
         </div>
       ) : (
         <div className="grid h-full grid-cols-[minmax(0,1fr)] md:grid-cols-[minmax(260px,320px)_minmax(0,1fr)]">
           <ul className={clsx("scroll-thin min-h-0 overflow-y-auto border-line p-1.5 md:border-r", selectedId && "max-md:hidden")}>
+            {!!lists?.length && (
+              <>
+                <li className="px-2.5 pb-1 pt-1.5 text-[12px] font-semibold text-faint">Task lists</li>
+                {lists
+                  .filter((l) => !q.trim() || [l.name, l.owner].some((v) => v.toLowerCase().includes(q.trim().toLowerCase())))
+                  .map((l) => (
+                    <li key={l.projectId}>
+                      <Link href={`/shared/tasks/${l.projectId}`} className="flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-2 hover:bg-fg/[0.04]">
+                        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-[7px] bg-fg/[0.06]">
+                          <ListTodo size={14} />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-[13.5px] font-semibold">{l.name}</span>
+                          <span className="block truncate text-[12.5px] text-faint">
+                            {l.open} open · from {l.owner}
+                          </span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                {!!shown.length && <li className="px-2.5 pb-1 pt-3 text-[12px] font-semibold text-faint">Notes</li>}
+              </>
+            )}
             {shown.map((n) => {
               const Icon = ICON[n.type];
               return (

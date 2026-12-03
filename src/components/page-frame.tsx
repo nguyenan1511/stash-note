@@ -13,6 +13,7 @@ export function PageFrame({
   actions,
   children,
   panelClassName,
+  bare,
 }: {
   icon: React.ReactNode;
   title: string;
@@ -21,6 +22,8 @@ export function PageFrame({
   actions?: React.ReactNode;
   children: React.ReactNode;
   panelClassName?: string;
+  /** children render their own panel (e.g. the task board) */
+  bare?: boolean;
 }) {
   return (
     <div className="relative flex flex-col gap-2 px-3 py-2.5 sm:px-4 md:h-[calc(100dvh-61px)] lg:h-dvh lg:p-2.5">
@@ -35,7 +38,7 @@ export function PageFrame({
         )}
         {actions && <div className="ml-auto flex shrink-0 items-center gap-1">{actions}</div>}
       </header>
-      <section className={clsx("glass scroll-thin min-h-[60vh] overflow-y-auto rounded-[16px] md:min-h-0 md:flex-1", panelClassName)}>{children}</section>
+      {bare ? children : <section className={clsx("glass scroll-thin min-h-[60vh] overflow-y-auto rounded-[16px] md:min-h-0 md:flex-1", panelClassName)}>{children}</section>}
     </div>
   );
 }

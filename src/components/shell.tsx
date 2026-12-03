@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useToday } from "./tasks/use-tasks";
+import { dueGroup, type Task } from "@/lib/tasks";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import useSWR from "swr";
 import clsx from "clsx";
-import { FolderKanban, KeyRound, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Sun, X, Lock, Pin, Users } from "lucide-react";
+import { FolderKanban, KeyRound, ListTodo, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Sun, X, Lock, Pin, Users } from "lucide-react";
 import { toggleUiPref } from "@/lib/ui-prefs";
 import { api, type Project, type SharedNote } from "@/lib/api";
 import { useVault } from "./vault-context";
@@ -96,6 +98,14 @@ function Sidebar({ username, rail, onSearch, onNewProject }: { username: string;
   const { key, lock } = useVault();
   const { data: projects } = useSWR<Project[]>("/api/projects");
   const { data: shared } = useSWR<SharedNote[]>("/api/shared");
+  const { data: sharedLists } = useSWR<unknown[]>("/api/shared/tasks");
+  const { data: openTasks } = useSWR<Task[]>("/api/tasks");
+  const sharedCount = (shared?.length ?? 0) + (sharedLists?.length ?? 0);
+  const todayStr = useToday();
+  const dueCount = useMemo(() => {
+    const g = (openTasks ?? []).map((t) => dueGroup(t, todayStr));
+    return { n: g.filter((x) => x === "overdue" || x === "today").length, overdue: g.includes("overdue") };
+  }, [openTasks, todayStr]);
   const [dark, setDark] = useState(false);
   useEffect(() => setDark(document.documentElement.classList.contains("dark")), []);
 
@@ -173,7 +183,17 @@ function Sidebar({ username, rail, onSearch, onNewProject }: { username: string;
       <nav className="mt-3 space-y-0.5 px-2.5">
         {nav("/projects", "All projects", FolderKanban)}
         {nav("/vault", "Password vault", KeyRound, key ? undefined : <Lock size={12} className="ml-auto text-faint" />)}
-        {nav("/shared", "Shared with me", Users, shared?.length ? <span className="ml-auto text-[12px] font-normal tabular-nums text-faint">{shared.length}</span> : undefined)}
+        {nav(
+          "/tasks",
+          "Tasks",
+          ListTodo,
+          dueCount.n > 0 ? (
+            <span title={dueCount.overdue ? "Overdue or due today" : "Due today"} className={clsx("ml-auto rounded-full px-1.5 text-[11px] font-semibold tabular-nums", dueCount.overdue ? "bg-danger text-white" : "bg-orange-500/15 text-orange-600 dark:text-orange-400")}>
+              {dueCount.n}
+            </span>
+          ) : undefined,
+        )}
+        {nav("/shared", "Shared with me", Users, sharedCount ? <span className="ml-auto text-[12px] font-normal tabular-nums text-faint">{sharedCount}</span> : undefined)}
       </nav>
 
       <div className={clsx("mt-5 flex items-center justify-between px-4 text-[12px] font-semibold text-faint", r("rail:justify-center rail:border-t rail:border-line rail:px-0 rail:pt-2"))}>

@@ -3,15 +3,16 @@
 import { createContext, useCallback, useContext, useState } from "react";
 import { CheckCircle2, AlertCircle } from "lucide-react";
 
-type Toast = { id: number; message: string; tone: "ok" | "error" };
-const Ctx = createContext<(message: string, tone?: Toast["tone"]) => void>(() => {});
+type Action = { label: string; onClick: () => void };
+type Toast = { id: number; message: string; tone: "ok" | "error"; action?: Action };
+const Ctx = createContext<(message: string, tone?: Toast["tone"], action?: Action) => void>(() => {});
 
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
-  const push = useCallback((message: string, tone: Toast["tone"] = "ok") => {
+  const push = useCallback((message: string, tone: Toast["tone"] = "ok", action?: Action) => {
     const id = Date.now() + Math.random();
-    setToasts((t) => [...t.slice(-2), { id, message, tone }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2600);
+    setToasts((t) => [...t.slice(-2), { id, message, tone, action }]);
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), action ? 5000 : 2600);
   }, []);
   return (
     <Ctx.Provider value={push}>
@@ -27,6 +28,17 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           >
             {t.tone === "ok" ? <CheckCircle2 size={16} className="text-emerald-500" /> : <AlertCircle size={16} className="text-danger" />}
             {t.message}
+            {t.action && (
+              <button
+                onClick={() => {
+                  t.action!.onClick();
+                  setToasts((all) => all.filter((x) => x.id !== t.id));
+                }}
+                className="pointer-events-auto -mr-1.5 ml-1 rounded-full bg-fg/[0.08] px-2.5 py-0.5 text-[12.5px] font-semibold hover:bg-fg/[0.14]"
+              >
+                {t.action.label}
+              </button>
+            )}
           </div>
         ))}
       </div>

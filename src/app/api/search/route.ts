@@ -4,8 +4,8 @@ import { handler, json, requireUser } from "@/lib/server/http";
 export const GET = handler(async (req: Request) => {
   const u = await requireUser();
   const q = new URL(req.url).searchParams.get("q")?.trim().slice(0, 100) ?? "";
-  if (!q) return json({ projects: [], items: [] });
-  const [projects, items] = await Promise.all([
+  if (!q) return json({ projects: [], items: [], tasks: [] });
+  const [projects, items, tasks] = await Promise.all([
     db.project.findMany({
       where: { userId: u.id, OR: [{ name: { contains: q, mode: "insensitive" } }, { description: { contains: q, mode: "insensitive" } }] },
       take: 8,
@@ -20,6 +20,12 @@ export const GET = handler(async (req: Request) => {
       take: 20,
       orderBy: { updatedAt: "desc" },
     }),
+    db.task.findMany({
+      where: { userId: u.id, OR: [{ title: { contains: q, mode: "insensitive" } }, { tags: { has: q.toLowerCase() } }] },
+      select: { id: true, title: true, status: true, dueDate: true, project: { select: { id: true, name: true, icon: true } } },
+      take: 10,
+      orderBy: [{ status: "asc" }, { updatedAt: "desc" }],
+    }),
   ]);
-  return json({ projects, items });
+  return json({ projects, items, tasks });
 });

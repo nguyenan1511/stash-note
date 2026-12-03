@@ -13,8 +13,43 @@ const SECRETISH = /(secret|password|passwd|\bpwd\b|token|api[\s_-]?key|private[\
 
 /** Share one note read-only with other users, by username. */
 export function ShareDialog({ open, onClose, item, projectUrl }: { open: boolean; onClose: () => void; item: Item | null; projectUrl: string }) {
+  return (
+    <SharePeopleDialog
+      open={open}
+      onClose={onClose}
+      title={`Share “${item?.label || "Untitled"}”`}
+      intro="People you add can open this note from their own account under “Shared with me”. They can view and copy, not edit."
+      endpoint={open && item ? `/api/items/${item.id}/shares` : null}
+      onChanged={() => mutate(projectUrl)}
+      warning={
+        !!item && SECRETISH.test(item.content)
+          ? "This note seems to contain a password or key in plain text. Anyone you share it with will see it — consider moving it to the vault first (✨ Auto clean)."
+          : undefined
+      }
+    />
+  );
+}
+
+/** Generic "share read-only with people by username" dialog: `endpoint` lists (GET), adds (POST) and revokes (DELETE /:id). */
+export function SharePeopleDialog({
+  open,
+  onClose,
+  title,
+  intro,
+  endpoint,
+  onChanged,
+  warning,
+}: {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  intro: string;
+  endpoint: string | null;
+  onChanged?: () => void;
+  warning?: string;
+}) {
   const toast = useToast();
-  const key = open && item ? `/api/items/${item.id}/shares` : null;
+  const key = endpoint;
   const { data } = useSWR<Shares>(key, { refreshInterval: 0 });
   const [name, setName] = useState("");
   const [check, setCheck] = useState<"idle" | "checking" | "found" | "missing">("idle");
@@ -44,12 +79,12 @@ export function ShareDialog({ open, onClose, item, projectUrl }: { open: boolean
   }, [name]);
 
   async function share(username: string) {
-    if (!item || !username.trim()) return;
+    if (!key || !username.trim()) return;
     setBusy(true);
     try {
-      const r = await api<{ username: string }>(`/api/items/${item.id}/shares`, { method: "POST", json: { username: username.trim() } });
+      const r = await api<{ username: string }>(key, { method: "POST", json: { username: username.trim() } });
       await mutate(key);
-      mutate(projectUrl);
+      onChanged?.();
       setName("");
       toast(`Shared with ${r.username}`);
     } catch (e) {
@@ -60,20 +95,19 @@ export function ShareDialog({ open, onClose, item, projectUrl }: { open: boolean
   }
 
   async function revoke(id: string, username: string) {
-    if (!item) return;
-    await api(`/api/items/${item.id}/shares/${id}`, { method: "DELETE" }).catch((e) => toast(e.message, "error"));
+    if (!key) return;
+    await api(`${key}/${id}`, { method: "DELETE" }).catch((e) => toast(e.message, "error"));
     await mutate(key);
-    mutate(projectUrl);
-    toast(`${username} can no longer see this note`);
+    onChanged?.();
+    toast(`${username} no longer has access`);
   }
 
   const already = new Set(data?.shares.map((s) => s.username) ?? []);
   const suggestions = (data?.recent ?? []).filter((u) => !already.has(u));
-  const looksSecret = !!item && SECRETISH.test(item.content);
 
   return (
-    <Modal open={open} onClose={onClose} title={<span className="flex items-center gap-2"><Users size={17} /> Share “{item?.label || "Untitled"}”</span>}>
-      <p className="mb-3 text-[13px] text-muted">People you add can open this note from their own account under “Shared with me”. They can view and copy, not edit.</p>
+    <Modal open={open} onClose={onClose} title={<span className="flex items-center gap-2"><Users size={17} /> {title}</span>}>
+      <p className="mb-3 text-[13px] text-muted">{intro}</p>
 
       <form
         onSubmit={(e) => {
@@ -113,9 +147,9 @@ export function ShareDialog({ open, onClose, item, projectUrl }: { open: boolean
         </div>
       )}
 
-      {looksSecret && (
+      {warning && (
         <p className="mt-3 flex items-start gap-2 rounded-[10px] bg-amber-500/10 px-3 py-2 text-[12.5px] text-amber-700 dark:text-amber-400">
-          <AlertTriangle size={14} className="mt-0.5 shrink-0" /> This note seems to contain a password or key in plain text. Anyone you share it with will see it — consider moving it to the vault first (✨ Auto clean).
+          <AlertTriangle size={14} className="mt-0.5 shrink-0" /> {warning}
         </p>
       )}
 

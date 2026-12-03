@@ -6,3 +6,4 @@ prisma/*.db*
 # Build output / deps are produced on Vercel
 .next
 node_modules
+public/excalidraw-assets

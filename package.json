@@ -4,13 +4,14 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "prisma generate && prisma migrate deploy && next build",
+    "build": "node scripts/copy-excalidraw-assets.mjs && prisma generate && prisma migrate deploy && next build",
     "start": "next start",
     "lint": "eslint",
-    "postinstall": "prisma generate",
+    "postinstall": "prisma generate && node scripts/copy-excalidraw-assets.mjs",
     "db:migrate": "prisma migrate dev"
   },
   "dependencies": {
+    "@excalidraw/excalidraw": "0.18.1",
     "@prisma/client": "^6.19.3",
     "clsx": "^2.1.1",
     "html-to-image": "^1.11.11",

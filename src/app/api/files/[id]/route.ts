@@ -1,17 +1,29 @@
 import { db } from "@/lib/server/db";
 import { handler, HttpError, requireUser } from "@/lib/server/http";
 
+const IMAGES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+
 export const GET = handler(async (_req: Request, { params }: { params: Promise<{ id: string }> }) => {
   const u = await requireUser();
   const { id } = await params;
-  // Owner, or someone an image note holding this file was shared with.
+  // Owner, someone an image note holding this file was shared with, or a viewer of a task list it is attached to.
   const f = await db.fileBlob.findFirst({
-    where: { id, OR: [{ userId: u.id }, { user: { items: { some: { type: "image", content: id, shares: { some: { userId: u.id } } } } } }] },
+    where: {
+      id,
+      OR: [
+        { userId: u.id },
+        { user: { items: { some: { type: "image", content: id, shares: { some: { userId: u.id } } } } } },
+        { taskResources: { some: { task: { project: { taskShares: { some: { userId: u.id } } } } } } },
+      ],
+    },
   });
   if (!f) throw new HttpError(404, "Not found");
+  // Only raster images render inline; everything else is a download, so an uploaded HTML/SVG can never run here.
+  const inline = IMAGES.includes(f.mime);
   return new Response(new Uint8Array(f.data), {
     headers: {
-      "Content-Type": f.mime,
+      "Content-Type": inline ? f.mime : "application/octet-stream",
+      ...(inline ? {} : { "Content-Disposition": "attachment" }),
       "Cache-Control": "private, max-age=31536000, immutable",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'",

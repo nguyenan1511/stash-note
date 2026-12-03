@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import useSWR, { mutate } from "swr";
 import clsx from "clsx";
-import { Ellipsis, FileText, Image as ImageIcon, KeyRound, Layers, Link2, PenLine, Pencil, Pin, PinOff, Plus, Trash2, Upload, UploadCloud } from "lucide-react";
+import { Ellipsis, FileText, ListTodo, Users, Image as ImageIcon, KeyRound, Layers, Link2, PenLine, Pencil, Pin, PinOff, Plus, Trash2, Upload, UploadCloud } from "lucide-react";
 import { Button, Empty, MenuItem, Modal, Popover } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
 import { useVault } from "@/components/vault-context";
@@ -23,9 +23,13 @@ import { api, type Item, type Project, type Secret, type VaultEntry } from "@/li
 import { encryptJson } from "@/lib/crypto";
 import { shrinkImage } from "@/lib/image";
 import { ProjectIcon } from "@/components/project-icon";
+import { SharePeopleDialog } from "@/components/notes/share-dialog";
+import { TaskBoard } from "@/components/tasks/task-board";
+import { projectTasksKey, useToday } from "@/components/tasks/use-tasks";
+import { dueGroup, type Task } from "@/lib/tasks";
 
 type Full = Project & { items: Item[] };
-type Tab = "all" | "link" | "text" | "image" | "secret";
+type Tab = "all" | "link" | "text" | "image" | "secret" | "tasks";
 
 export default function ProjectPage() {
   return (
@@ -59,7 +63,13 @@ function Workspace() {
   const { entries, records, locked } = useVaultEntries();
 
   const [groupBy, setGroupBy] = useState<GroupBy>("section");
-  const [tab, setTab] = useState<Tab>("all");
+  const tab: Tab = (search.get("tab") as Tab) || "all";
+  const setTab = (t: Tab) => router.replace(t === "all" ? `/projects/${id}` : `/projects/${id}?tab=${t}`, { scroll: false });
+  const { data: taskData } = useSWR<{ tasks: Task[]; shareCount: number }>(projectTasksKey(id));
+  const today = useToday();
+  const openTasks = taskData?.tasks.filter((t) => t.status !== "done") ?? [];
+  const overdue = openTasks.some((t) => dueGroup(t, today) === "overdue");
+  const [sharingTasks, setSharingTasks] = useState(false);
   const [menu, setMenu] = useState(false);
   const [adding, setAdding] = useState(false);
   const [cleaning, setCleaning] = useState<Item | null>(null);
@@ -78,7 +88,10 @@ function Workspace() {
       const t = e.target as HTMLElement;
       if (e.key.toLowerCase() !== "n" || e.metaKey || e.ctrlKey || e.altKey || t.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(t.tagName)) return;
       e.preventDefault();
-      setAdding(true);
+      // On the Tasks tab "N" jumps to the quick-add field instead.
+      const quick = document.querySelector<HTMLInputElement>('input[aria-label="New task"]');
+      if (quick) quick.focus();
+      else setAdding(true);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -118,6 +131,7 @@ function Workspace() {
     text: items.filter((i) => i.type === "text" || i.type === "code").length,
     image: items.filter((i) => i.type === "image").length,
     secret: notes.filter((n) => n.kind === "secret").length,
+    tasks: openTasks.length,
   };
 
   const selectedId = search.get("n");
@@ -126,15 +140,23 @@ function Workspace() {
   const select = useCallback(
     (nid: string | null, opts?: { fresh?: boolean }) => {
       setFresh(opts?.fresh ? nid : null);
-      router.replace(nid ? `/projects/${id}?n=${encodeURIComponent(nid)}` : `/projects/${id}`, { scroll: false });
+      const t = new URLSearchParams(window.location.search).get("tab");
+      const qs = new URLSearchParams();
+      if (t && t !== "tasks") qs.set("tab", t);
+      if (nid) qs.set("n", nid);
+      router.replace(`/projects/${id}${qs.size ? `?${qs}` : ""}`, { scroll: false });
     },
+    [router, id],
+  );
+  const selectTask = useCallback(
+    (tid: string | null) => router.replace(`/projects/${id}?tab=tasks${tid ? `&t=${encodeURIComponent(tid)}` : ""}`, { scroll: false }),
     [router, id],
   );
 
   // Desktop behaves like Notes: something is always selected.
   useEffect(() => {
-    if (desktop && project && !selected && shown.length) select(shown[0].id);
-  }, [desktop, project, selected, shown, select]);
+    if (tab !== "tasks" && desktop && project && !selected && shown.length) select(shown[0].id);
+  }, [tab, desktop, project, selected, shown, select]);
 
   // Notes discards a brand-new note you leave empty.
   const itemsRef = useRef(items);
@@ -289,6 +311,7 @@ function Workspace() {
     { id: "text", label: "Notes", icon: FileText },
     { id: "image", label: "Images", icon: ImageIcon },
     { id: "secret", label: "Secrets", icon: KeyRound },
+    { id: "tasks", label: "Tasks", icon: ListTodo },
   ];
 
   return (
@@ -342,11 +365,17 @@ function Workspace() {
             >
               <t.icon size={13} /> {t.label}
               <span className={clsx("text-[11px]", tab === t.id ? "opacity-70" : "text-faint")}>{counts[t.id]}</span>
+              {t.id === "tasks" && overdue && <span title="Overdue tasks" className="-ml-0.5 h-1.5 w-1.5 rounded-full bg-danger" />}
             </button>
           ))}
         </nav>
 
         <div className="ml-auto flex shrink-0 items-center gap-1">
+          {tab === "tasks" && (
+            <Button size="sm" onClick={() => setSharingTasks(true)} title="Share this task list (view only)" className="max-sm:!w-8 max-sm:!px-0">
+              <Users size={14} /> <span className="hidden lg:inline">{taskData?.shareCount ? `Shared · ${taskData.shareCount}` : "Share tasks"}</span>
+            </Button>
+          )}
           <Button size="sm" variant="primary" onClick={() => setAdding(true)} title="Add a link, note, code or image (N)">
             <Plus size={15} /> <span className="hidden sm:inline">Add</span>
           </Button>
@@ -389,7 +418,15 @@ function Workspace() {
         />
       </Modal>
 
-      {/* Notes window — macOS Notes main area, fills the remaining height */}
+      {tab === "tasks" ? (
+        <TaskBoard
+          tasks={taskData?.tasks}
+          projectId={id}
+          selectedId={search.get("t")}
+          onSelect={selectTask}
+        />
+      ) : (
+      /* Notes window — macOS Notes main area, fills the remaining height */
       <div className="glass grid min-h-[60vh] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-[16px] md:min-h-0 md:flex-1 md:grid-cols-[minmax(260px,320px)_minmax(0,1fr)] md:nolist:grid-cols-[minmax(0,1fr)]">
         <section className="min-h-0 border-line md:border-r md:nolist:hidden">
           <NoteList
@@ -403,8 +440,17 @@ function Workspace() {
         </section>
         {desktop && detailPane}
       </div>
+      )}
 
-      {!desktop && selected && createPortal(detailPane, document.body)}
+      {tab !== "tasks" && !desktop && selected && createPortal(detailPane, document.body)}
+      <SharePeopleDialog
+        open={sharingTasks}
+        onClose={() => setSharingTasks(false)}
+        title={`Share “${project.name}” tasks`}
+        intro="People you add see every task of this project — status, due dates, checklists, notes and files — under “Shared with me”. View only. Linked notes open only if you shared those notes too."
+        endpoint={sharingTasks ? `/api/projects/${id}/task-shares` : null}
+        onChanged={() => mutate(projectTasksKey(id))}
+      />
       <ShareDialog open={!!sharing} onClose={() => setSharing(null)} item={sharing ? items.find((i) => i.id === sharing.id) ?? sharing : null} projectUrl={url} />
       <AutoCleanDialog
         open={!!cleaning}
