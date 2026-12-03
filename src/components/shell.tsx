@@ -5,7 +5,8 @@ import { useToday } from "./tasks/use-tasks";
 import { dueGroup, type Task } from "@/lib/tasks";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import useSWR from "swr";
+import useSWR, { useSWRConfig } from "swr";
+import { projectKeys, warm } from "@/lib/nav";
 import clsx from "clsx";
 import { FolderKanban, KeyRound, ListTodo, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Sun, X, Lock, Pin, Users } from "lucide-react";
 import { toggleUiPref } from "@/lib/ui-prefs";
@@ -101,6 +102,22 @@ function useJumpShortcuts() {
   const state = useRef({ list: me?.shortcuts ?? [], projects });
   state.current = { list: me?.shortcuts ?? [], projects };
 
+  // Get every shortcut's page (and its data) ready ahead of time, so pressing it shows the page at once.
+  const { cache } = useSWRConfig();
+  useEffect(() => {
+    const list = me?.shortcuts ?? [];
+    if (!list.length) return;
+    const id = setTimeout(() => {
+      for (const s of list) {
+        const href = targetHref(s.target);
+        if (!href.startsWith("/")) continue;
+        router.prefetch(href);
+        if (s.target.type === "project") warm(projectKeys(s.target.projectId), cache);
+      }
+    }, 1500);
+    return () => clearTimeout(id);
+  }, [me?.shortcuts, router, cache]);
+
   useEffect(() => {
     const mac = isMac();
     const onKey = (e: KeyboardEvent) => {
@@ -138,6 +155,26 @@ function Sidebar({ username, rail, onSearch, onNewProject }: { username: string;
   const { data: shared } = useSWR<SharedNote[]>("/api/shared");
   const { data: sharedLists } = useSWR<unknown[]>("/api/shared/tasks");
   const { data: openTasks } = useSWR<Task[]>("/api/tasks");
+  const { cache } = useSWRConfig();
+  // While the browser is idle, load the pages you're most likely to open next: pinned projects first, then the rest
+  // of the list (up to 12), plus the vault list. Hovering a project loads it straight away.
+  useEffect(() => {
+    if (!projects || !rail) return; // the desktop sidebar only, so it runs once
+    const order = [...projects.filter((p) => p.pinned), ...projects.filter((p) => !p.pinned)].slice(0, 12);
+    const queue = [["/api/vault"], ...order.map((p) => projectKeys(p.id))];
+    let cancelled = false;
+    const idle = (fn: () => void) => ("requestIdleCallback" in window ? window.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 300));
+    const step = () => {
+      if (cancelled || !queue.length) return;
+      warm(queue.shift()!, cache);
+      setTimeout(() => idle(step), 250);
+    };
+    const t = setTimeout(() => idle(step), 2000);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [projects, rail, cache]);
   const sharedCount = (shared?.length ?? 0) + (sharedLists?.length ?? 0);
   const todayStr = useToday();
   const dueCount = useMemo(() => {
@@ -172,6 +209,7 @@ function Sidebar({ username, rail, onSearch, onNewProject }: { username: string;
     return (
       <Link
         href={href}
+        prefetch
         title={label}
         className={clsx(
           "press flex h-9 items-center gap-2.5 rounded-[10px] px-2.5 text-[14px] transition",
@@ -248,6 +286,10 @@ function Sidebar({ username, rail, onSearch, onNewProject }: { username: string;
             <Link
               key={p.id}
               href={`/projects/${p.id}`}
+              prefetch
+              onMouseEnter={() => warm(projectKeys(p.id), cache)}
+              onFocus={() => warm(projectKeys(p.id), cache)}
+              onTouchStart={() => warm(projectKeys(p.id), cache)}
               title={p.name}
               className={clsx(
                 "press group flex h-9 items-center gap-2.5 rounded-[10px] px-2.5 text-[14px] transition",

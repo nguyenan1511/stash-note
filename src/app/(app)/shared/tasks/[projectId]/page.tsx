@@ -2,8 +2,9 @@
 
 import { Suspense, useCallback } from "react";
 import Link from "next/link";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import useSWR from "swr";
+import { setQuery } from "@/lib/nav";
 import { ChevronLeft, Eye } from "lucide-react";
 import { PageFrame } from "@/components/page-frame";
 import { ProjectIcon } from "@/components/project-icon";
@@ -23,12 +24,11 @@ export default function SharedTasksPage() {
 /** A task list someone shared with me — read only. */
 function SharedTasks() {
   const { projectId } = useParams<{ projectId: string }>();
-  const router = useRouter();
   const search = useSearchParams();
   const { data, error } = useSWR<Shared>(`/api/shared/tasks/${projectId}`);
   const select = useCallback(
-    (id: string | null) => router.replace(`/shared/tasks/${projectId}${id ? `?t=${encodeURIComponent(id)}` : ""}`, { scroll: false }),
-    [router, projectId],
+    (id: string | null) => setQuery(`/shared/tasks/${projectId}${id ? `?t=${encodeURIComponent(id)}` : ""}`),
+    [projectId],
   );
   if (error)
     return (

@@ -19,6 +19,11 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  experimental: {
+    // Pages are client components that load their own data, so a page the router already fetched can be shown
+    // again straight from its cache instead of waiting for the server (the shell's username is the only server data).
+    staleTimes: { dynamic: 300, static: 300 },
+  },
   async headers() {
     return [
       {

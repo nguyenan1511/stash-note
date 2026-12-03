@@ -26,6 +26,7 @@ import { ProjectIcon } from "@/components/project-icon";
 import { SharePeopleDialog } from "@/components/notes/share-dialog";
 import { TaskBoard } from "@/components/tasks/task-board";
 import { TaskImportDialog } from "@/components/tasks/task-import";
+import { setQuery } from "@/lib/nav";
 import { projectTasksKey, useToday } from "@/components/tasks/use-tasks";
 import { dueGroup, type Task } from "@/lib/tasks";
 
@@ -65,7 +66,7 @@ function Workspace() {
 
   const [groupBy, setGroupBy] = useState<GroupBy>("section");
   const tab: Tab = (search.get("tab") as Tab) || "all";
-  const setTab = (t: Tab) => router.replace(t === "all" ? `/projects/${id}` : `/projects/${id}?tab=${t}`, { scroll: false });
+  const setTab = (t: Tab) => setQuery(t === "all" ? `/projects/${id}` : `/projects/${id}?tab=${t}`);
   const { data: taskData } = useSWR<{ tasks: Task[]; shareCount: number }>(projectTasksKey(id));
   const today = useToday();
   const openTasks = taskData?.tasks.filter((t) => t.status !== "done") ?? [];
@@ -146,13 +147,13 @@ function Workspace() {
       const qs = new URLSearchParams();
       if (t && t !== "tasks") qs.set("tab", t);
       if (nid) qs.set("n", nid);
-      router.replace(`/projects/${id}${qs.size ? `?${qs}` : ""}`, { scroll: false });
+      setQuery(`/projects/${id}${qs.size ? `?${qs}` : ""}`);
     },
-    [router, id],
+    [id],
   );
   const selectTask = useCallback(
-    (tid: string | null) => router.replace(`/projects/${id}?tab=tasks${tid ? `&t=${encodeURIComponent(tid)}` : ""}`, { scroll: false }),
-    [router, id],
+    (tid: string | null) => setQuery(`/projects/${id}?tab=tasks${tid ? `&t=${encodeURIComponent(tid)}` : ""}`),
+    [id],
   );
 
   // Desktop behaves like Notes: something is always selected.

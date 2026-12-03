@@ -1,8 +1,9 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import useSWR from "swr";
+import { setQuery } from "@/lib/nav";
 import clsx from "clsx";
 import { ChevronLeft, Code2, Eye, Image as ImageIcon, Link2, ListTodo, Users } from "lucide-react";
 import Link from "next/link";
@@ -28,13 +29,12 @@ const title = (n: SharedNote) => n.label || stripMarkup(n.preview ?? "").split("
 const ICON = { link: Link2, code: Code2, image: ImageIcon, text: null } as const;
 
 function Shared() {
-  const router = useRouter();
   const search = useSearchParams();
   const { data: list } = useSWR<SharedNote[]>("/api/shared");
   const { data: lists } = useSWR<SharedTaskList[]>("/api/shared/tasks");
   const [q, setQ] = useState("");
   const selectedId = search.get("n");
-  const select = (id: string | null) => router.replace(id ? `/shared?n=${id}` : "/shared", { scroll: false });
+  const select = (id: string | null) => setQuery(id ? `/shared?n=${id}` : "/shared");
 
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -44,8 +44,7 @@ function Shared() {
   // Desktop: open the first note automatically, like the project view.
   useEffect(() => {
     if (!selectedId && shown.length && window.matchMedia("(min-width: 768px)").matches) select(shown[0].id);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId, shown]);
+  }, [selectedId, shown]);  
 
   const owners = new Set((list ?? []).map((n) => n.owner)).size;
 

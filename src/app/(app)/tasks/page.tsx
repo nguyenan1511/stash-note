@@ -1,7 +1,8 @@
 "use client";
 
 import { Suspense, useCallback } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { setQuery } from "@/lib/nav";
 import useSWR from "swr";
 import { ListTodo } from "lucide-react";
 import { PageFrame } from "@/components/page-frame";
@@ -19,11 +20,10 @@ export default function TasksPage() {
 
 /** Every open task across my projects, grouped by due date. */
 function AllTasks() {
-  const router = useRouter();
   const search = useSearchParams();
   const { data: tasks } = useSWR<Task[]>(OPEN_TASKS_KEY);
   const today = useToday();
-  const select = useCallback((id: string | null) => router.replace(id ? `/tasks?t=${encodeURIComponent(id)}` : "/tasks", { scroll: false }), [router]);
+  const select = useCallback((id: string | null) => setQuery(id ? `/tasks?t=${encodeURIComponent(id)}` : "/tasks"), []);
   const overdue = tasks?.filter((t) => dueGroup(t, today) === "overdue").length ?? 0;
   const projects = new Set(tasks?.map((t) => t.projectId)).size;
   return (
