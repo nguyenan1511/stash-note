@@ -35,6 +35,8 @@ export type Task = {
   completedAt: string | null;
   /** when the Excalidraw sketch was last saved (null = no sketch) */
   drawingAt: string | null;
+  /** row "#" when imported from a spreadsheet */
+  externalId?: string | null;
   createdAt: string;
   updatedAt: string;
   resources: TaskResource[];

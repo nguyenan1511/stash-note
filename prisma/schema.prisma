@@ -136,12 +136,14 @@ model Task {
   tags        String[]  @default([])
   position    Float     @default(0)
   completedAt DateTime?
+  externalId  String? // row id ("#") when imported from a spreadsheet; re-imports update the matching task
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
   resources TaskResource[]
   drawing   TaskDrawing?
 
+  @@unique([projectId, externalId])
   @@index([userId, status, dueDate])
   @@index([projectId])
 }

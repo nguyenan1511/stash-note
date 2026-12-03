@@ -46,6 +46,7 @@ export function serializeTask(t: Row, viewer = false): Task {
     position: t.position,
     completedAt: t.completedAt?.toISOString() ?? null,
     drawingAt: t.drawing?.updatedAt.toISOString() ?? null,
+    externalId: t.externalId,
     createdAt: t.createdAt.toISOString(),
     updatedAt: t.updatedAt.toISOString(),
     project: t.project,

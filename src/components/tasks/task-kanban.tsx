@@ -412,7 +412,10 @@ function CardImpl({
         >
           <StatusCircle status={t.status} size={16} />
         </button>
-        <span className={clsx("line-clamp-3 min-w-0 flex-1 text-[13.5px] leading-snug", done ? "text-faint line-through" : "font-medium")}>{t.title}</span>
+        <span className={clsx("line-clamp-3 min-w-0 flex-1 text-[13.5px] leading-snug", done ? "text-faint line-through" : "font-medium")}>
+          {t.externalId && <span className="mr-1 font-normal tabular-nums text-faint">#{t.externalId}</span>}
+          {t.title}
+        </span>
       </div>
       {(t.tags.length > 0 || due || t.priority === "high" || t.priority === "urgent" || t.resources.length > 0 || t.drawingAt || (showProject && t.project)) && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5 pl-6 text-[11.5px]">

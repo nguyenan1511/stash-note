@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import useSWR, { mutate } from "swr";
 import clsx from "clsx";
-import { Ellipsis, FileText, ListTodo, Users, Image as ImageIcon, KeyRound, Layers, Link2, PenLine, Pencil, Pin, PinOff, Plus, Trash2, Upload, UploadCloud } from "lucide-react";
+import { Ellipsis, FileSpreadsheet, FileText, ListTodo, Users, Image as ImageIcon, KeyRound, Layers, Link2, PenLine, Pencil, Pin, PinOff, Plus, Trash2, Upload, UploadCloud } from "lucide-react";
 import { Button, Empty, MenuItem, Modal, Popover } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
 import { useVault } from "@/components/vault-context";
@@ -25,6 +25,7 @@ import { shrinkImage } from "@/lib/image";
 import { ProjectIcon } from "@/components/project-icon";
 import { SharePeopleDialog } from "@/components/notes/share-dialog";
 import { TaskBoard } from "@/components/tasks/task-board";
+import { TaskImportDialog } from "@/components/tasks/task-import";
 import { projectTasksKey, useToday } from "@/components/tasks/use-tasks";
 import { dueGroup, type Task } from "@/lib/tasks";
 
@@ -70,6 +71,7 @@ function Workspace() {
   const openTasks = taskData?.tasks.filter((t) => t.status !== "done") ?? [];
   const overdue = openTasks.some((t) => dueGroup(t, today) === "overdue");
   const [sharingTasks, setSharingTasks] = useState(false);
+  const [importingTasks, setImportingTasks] = useState(false);
   const [menu, setMenu] = useState(false);
   const [adding, setAdding] = useState(false);
   const [cleaning, setCleaning] = useState<Item | null>(null);
@@ -372,6 +374,11 @@ function Workspace() {
 
         <div className="ml-auto flex shrink-0 items-center gap-1">
           {tab === "tasks" && (
+            <Button size="sm" onClick={() => setImportingTasks(true)} title="Import tasks from Google Sheets, .xlsx or .csv" className="max-sm:!w-8 max-sm:!px-0">
+              <FileSpreadsheet size={14} /> <span className="hidden lg:inline">Import</span>
+            </Button>
+          )}
+          {tab === "tasks" && (
             <Button size="sm" onClick={() => setSharingTasks(true)} title="Share this task list (view only)" className="max-sm:!w-8 max-sm:!px-0">
               <Users size={14} /> <span className="hidden lg:inline">{taskData?.shareCount ? `Shared · ${taskData.shareCount}` : "Share tasks"}</span>
             </Button>
@@ -443,6 +450,7 @@ function Workspace() {
       )}
 
       {tab !== "tasks" && !desktop && selected && createPortal(detailPane, document.body)}
+      <TaskImportDialog open={importingTasks} onClose={() => setImportingTasks(false)} projectId={id} tasks={taskData?.tasks} />
       <SharePeopleDialog
         open={sharingTasks}
         onClose={() => setSharingTasks(false)}
