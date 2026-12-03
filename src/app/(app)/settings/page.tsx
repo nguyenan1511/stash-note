@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import useSWR, { mutate } from "swr";
 import { KeyRound, Settings, ShieldCheck, Smartphone, UserRound } from "lucide-react";
 import { PageFrame } from "@/components/page-frame";
+import { ShortcutSettings } from "@/components/shortcut-settings";
 import { Button, Field, Input } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
 import { useVault } from "@/components/vault-context";
@@ -104,6 +105,8 @@ export default function SettingsPage() {
             </div>
           </form>
         </section>
+
+        <ShortcutSettings className={`${card} lg:col-span-2`} />
 
         <section className={card}>
           <h2 className={h2}><ShieldCheck size={16} className="text-emerald-500" /> How your data is protected</h2>

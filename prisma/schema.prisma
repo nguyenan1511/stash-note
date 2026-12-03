@@ -21,6 +21,7 @@ model User {
   kdfSalt       String   // base64, used by the client for PBKDF2
   kdfIterations Int
   encVaultKey   String   // vault AES key, encrypted client-side with masterKey
+  shortcuts     Json     @default("[]") // user-defined "jump to" keyboard shortcuts (see src/lib/shortcuts.ts)
   createdAt     DateTime @default(now())
 
   sessions   Session[]

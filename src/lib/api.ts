@@ -1,3 +1,4 @@
+import type { Shortcut } from "./shortcuts";
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -72,6 +73,7 @@ export type Me = {
   kdfSalt: string;
   kdfIterations: number;
   encVaultKey: string;
+  shortcuts: Shortcut[];
 };
 
 export type VaultRecord = { id: string; data: string; projectId: string | null; updatedAt: string };

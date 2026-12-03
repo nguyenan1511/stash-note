@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useToday } from "./tasks/use-tasks";
 import { dueGroup, type Task } from "@/lib/tasks";
 import Link from "next/link";
@@ -9,7 +9,9 @@ import useSWR from "swr";
 import clsx from "clsx";
 import { FolderKanban, KeyRound, ListTodo, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Sun, X, Lock, Pin, Users } from "lucide-react";
 import { toggleUiPref } from "@/lib/ui-prefs";
-import { api, type Project, type SharedNote } from "@/lib/api";
+import { api, type Me, type Project, type SharedNote } from "@/lib/api";
+import { isMac, matches, targetHref } from "@/lib/shortcuts";
+import { useToast } from "./ui/toast";
 import { useVault } from "./vault-context";
 import { CommandPalette } from "./command-palette";
 import { ProjectDialog } from "./project-dialog";
@@ -22,6 +24,7 @@ export function Shell({ username, children }: { username: string; children: Reac
   const [creating, setCreating] = useState(false);
 
   useEffect(() => setDrawer(false), [pathname]);
+  useJumpShortcuts();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -87,6 +90,41 @@ export function Shell({ username, children }: { username: string; children: Reac
       <ProjectDialog open={creating} onClose={() => setCreating(false)} />
     </div>
   );
+}
+
+/** The user's own "jump to" shortcuts (Settings → Keyboard shortcuts). */
+function useJumpShortcuts() {
+  const router = useRouter();
+  const toast = useToast();
+  const { data: me } = useSWR<Me>("/api/me", { refreshInterval: 0 });
+  const { data: projects } = useSWR<Project[]>("/api/projects");
+  const state = useRef({ list: me?.shortcuts ?? [], projects });
+  state.current = { list: me?.shortcuts ?? [], projects };
+
+  useEffect(() => {
+    const mac = isMac();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.repeat || e.isComposing || e.defaultPrevented) return;
+      const { list, projects } = state.current;
+      const hit = list.find((s) => matches(s.combo, e, mac));
+      if (!hit) return;
+      // not while a dialog is open (it may hold unsaved work, e.g. a sketch) or while recording a shortcut
+      if (document.querySelector('[aria-modal="true"]') || (e.target as HTMLElement | null)?.closest?.("[data-shortcut-recorder]")) return;
+      e.preventDefault();
+      const t = hit.target;
+      if (t.type === "project" && projects && !projects.some((p) => p.id === t.projectId)) {
+        toast("That project no longer exists — update the shortcut in Settings", "error");
+        return;
+      }
+      const href = targetHref(t);
+      if (href.startsWith("/")) return router.push(href);
+      const url = new URL(href);
+      if (url.origin === location.origin) router.push(url.pathname + url.search + url.hash);
+      else window.open(url.href, "_blank", "noopener,noreferrer");
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [router, toast]);
 }
 
 /** `rail` = this instance may collapse to icons (desktop). The mobile drawer always shows labels. */

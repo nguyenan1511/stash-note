@@ -3,6 +3,7 @@ import { db } from "@/lib/server/db";
 import { currentSessionId, hashAuth, verifyAuth } from "@/lib/server/auth";
 import { handler, HttpError, json, parse, requireUser } from "@/lib/server/http";
 import { emailSchema } from "@/lib/validation";
+import { shortcutSchema, shortcutsSchema } from "@/lib/shortcuts";
 
 export const GET = handler(async () => {
   const u = await requireUser();
@@ -13,11 +14,14 @@ export const GET = handler(async () => {
     kdfSalt: u.kdfSalt,
     kdfIterations: u.kdfIterations,
     encVaultKey: u.encVaultKey,
+    // drop anything that no longer validates rather than breaking the client
+    shortcuts: Array.isArray(u.shortcuts) ? u.shortcuts.filter((s) => shortcutSchema.safeParse(s).success) : [],
   });
 });
 
 const patchSchema = z.object({
   email: z.union([emailSchema, z.literal("")]).optional(),
+  shortcuts: shortcutsSchema.optional(),
   // Password change: everything re-derived on the client.
   password: z
     .object({
@@ -42,6 +46,8 @@ export const PATCH = handler(async (req: Request) => {
     }
     await db.user.update({ where: { id: u.id }, data: { email } });
   }
+
+  if (body.shortcuts) await db.user.update({ where: { id: u.id }, data: { shortcuts: body.shortcuts } });
 
   if (body.password) {
     const p = body.password;
