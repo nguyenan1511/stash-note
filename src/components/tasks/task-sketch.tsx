@@ -131,11 +131,42 @@ function SketchEditor({ task, initial, readOnly, onClose }: { task: Task; initia
     [flush, task.id, toast],
   );
 
+  const closing = useRef(false);
   const close = useCallback(async () => {
+    if (closing.current) return;
+    closing.current = true;
     await flush();
     refreshLists();
     onClose();
+    // drop the history entry we added on open (see below)
+    if ((window.history.state as { stashSketch?: boolean } | null)?.stashSketch) window.history.back();
   }, [flush, onClose, refreshLists]);
+
+  // Phones: the Back button / swipe-back closes the editor (and saves) instead of leaving the page.
+  // The entry keeps Next.js' own history state, so its router treats Back as "same page".
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    const isOurs = () => !!(window.history.state as { stashSketch?: boolean } | null)?.stashSketch;
+    if (!isOurs()) window.history.pushState({ ...(window.history.state ?? {}), stashSketch: true }, "", window.location.href);
+    const onPop = () => {
+      if (!isOurs()) closeRef.current();
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
+
+  // iPhone: typing on the canvas makes Safari zoom the page in, and Excalidraw blocks pinch-zoom, which pushed the
+  // Done button off screen with no way back. Turn off that auto-zoom while the editor is open.
+  useEffect(() => {
+    const meta = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+    if (!meta) return;
+    const before = meta.content;
+    if (!/maximum-scale/.test(before)) meta.content = `${before}, maximum-scale=1`;
+    return () => {
+      meta.content = before;
+    };
+  }, []);
 
   // Esc is Excalidraw's own (deselect / close menus); closing is the Done button. Save if the tab is closed.
   useEffect(() => {
@@ -148,7 +179,8 @@ function SketchEditor({ task, initial, readOnly, onClose }: { task: Task; initia
 
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label="Sketch" className="fixed inset-0 z-[60] flex flex-col bg-pane-solid">
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-3 pt-[env(safe-area-inset-top)]">
+      {/* Grows with the notch (iPhone home-screen app) and always sits above the canvas, so Done stays tappable. */}
+      <div className="relative z-10 flex min-h-[calc(3rem+env(safe-area-inset-top))] shrink-0 items-center gap-2 border-b border-line bg-pane-solid pb-1 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[calc(0.25rem+env(safe-area-inset-top))]">
         <PenLine size={16} className="text-faint" />
         <span className="min-w-0 truncate text-[14px] font-semibold">{task.title}</span>
         <span className="shrink-0 text-[12px] text-faint">· Sketch{readOnly ? " · view only" : ""}</span>
@@ -160,11 +192,12 @@ function SketchEditor({ task, initial, readOnly, onClose }: { task: Task; initia
             <Trash2 size={16} />
           </button>
         )}
-        <Button size="sm" variant="primary" onClick={close}>
+        <Button size="sm" variant="primary" onClick={close} className="max-sm:h-10 max-sm:px-4">
           <Check size={15} /> Done
         </Button>
       </div>
-      <div className="min-h-0 flex-1">
+      {/* own stacking context: Excalidraw's internal z-indexes can't climb over the header */}
+      <div className="relative isolate z-0 min-h-0 flex-1">
         <Canvas initial={scene} dark={dark} readOnly={readOnly} onChange={readOnly ? undefined : onChange} />
       </div>
       <Modal open={confirmClear} onClose={() => setConfirmClear(false)} title="Delete sketch?">
@@ -178,7 +211,9 @@ function SketchEditor({ task, initial, readOnly, onClose }: { task: Task; initia
               pending.current = null;
               await api(`/api/tasks/${task.id}/drawing`, { method: "DELETE" }).catch((e) => toast(e.message, "error"));
               refreshLists();
+              closing.current = true;
               onClose();
+              if ((window.history.state as { stashSketch?: boolean } | null)?.stashSketch) window.history.back();
             }}
           >
             Delete
