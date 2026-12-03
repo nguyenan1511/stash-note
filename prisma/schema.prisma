@@ -35,6 +35,7 @@ model User {
   tasks              Task[]
   taskSharesOwned    TaskListShare[] @relation("TaskSharesOwned")
   taskSharesReceived TaskListShare[] @relation("TaskSharesReceived")
+  commands           Command[]
 }
 
 model Session {
@@ -221,4 +222,21 @@ model LinkMeta {
   fetchedAt DateTime @default(now())
 
   @@unique([userId, url])
+}
+
+// Saved terminal commands: Claude session resumes, skills, any snippet. One click copies `command`.
+model Command {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String    @default("other") // session | skill | other
+  name      String
+  command   String
+  note      String    @default("")
+  pinned    Boolean   @default(false)
+  copiedAt  DateTime?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([userId])
 }

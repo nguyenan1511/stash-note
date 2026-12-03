@@ -5,7 +5,9 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
-import { Search, CornerDownLeft, FileText, Link2, Code2, KeyRound, ListTodo } from "lucide-react";
+import { Search, CornerDownLeft, FileText, Link2, Code2, KeyRound, ListTodo, SquareTerminal, Copy } from "lucide-react";
+import { CommandText, KIND_ICON, KIND_TONE, useCopyCommand } from "./commands";
+import type { Command } from "@/lib/commands";
 import { StatusCircle } from "./tasks/task-bits";
 import type { TaskStatus } from "@/lib/tasks";
 import type { Item, Project } from "@/lib/api";
@@ -40,8 +42,29 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     keepPreviousData: true,
   });
 
+  // Saved commands are few and already cached by the sidebar — match them here instantly, no server round trip.
+  const { data: commands } = useSWR<Command[]>(open ? "/api/commands" : null);
+  const copyCommand = useCopyCommand();
+
   const rows = useMemo(() => {
-    const out: { key: string; icon: React.ReactNode; title: string; sub?: string; go: () => void }[] = [];
+    const out: { key: string; icon: React.ReactNode; title: string; sub?: React.ReactNode; go: () => void; copy?: boolean }[] = [];
+    const term = q.trim().toLowerCase();
+    if (term)
+      (commands ?? [])
+        .filter((c) => [c.name, c.command, c.note].some((v) => v.toLowerCase().includes(term)))
+        .sort((a, b) => Number(!a.name.toLowerCase().startsWith(term)) - Number(!b.name.toLowerCase().startsWith(term)))
+        .slice(0, 6)
+        .forEach((c) => {
+          const I = KIND_ICON[c.kind];
+          out.push({
+            key: "c" + c.id,
+            icon: <span className={`grid h-5 w-5 place-items-center rounded-[6px] ${KIND_TONE[c.kind]}`}><I size={12} /></span>,
+            title: c.name,
+            sub: <CommandText command={c.command} />,
+            go: () => void copyCommand(c),
+            copy: true,
+          });
+        });
     const projects = debounced ? data?.projects ?? [] : (all ?? []).slice(0, 6);
     projects.forEach((p) =>
       out.push({ key: "p" + p.id, icon: <ProjectIcon value={p.icon} size={16} className="text-muted" />, title: p.name, sub: "Project", go: () => router.push(`/projects/${p.id}`) }),
@@ -69,10 +92,11 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       );
     out.push({ key: "tasks", icon: <ListTodo size={16} className="text-muted" />, title: "Open tasks", go: () => router.push("/tasks") });
     out.push({ key: "vault", icon: <KeyRound size={16} className="text-muted" />, title: "Open password vault", go: () => router.push("/vault") });
+    out.push({ key: "commands", icon: <SquareTerminal size={16} className="text-muted" />, title: "Open commands", go: () => router.push("/commands") });
     return out;
-  }, [data, all, debounced, router]);
+  }, [data, all, debounced, router, q, commands, copyCommand]);
 
-  useEffect(() => setActive(0), [debounced]);
+  useEffect(() => setActive(0), [debounced, q]);
 
   if (!open) return null;
 
@@ -100,13 +124,13 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             value={q}
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={onKey}
-            placeholder="Search projects, links, notes…"
+            placeholder="Search projects, notes, commands…"
             className="h-14 flex-1 bg-transparent text-base outline-none placeholder:text-faint"
           />
           <kbd className="rounded-md bg-fg/[0.06] px-1.5 py-0.5 text-[11px] text-faint">esc</kbd>
         </div>
         <ul className="scroll-thin max-h-[50vh] overflow-y-auto p-2">
-          {debounced && data && data.projects.length === 0 && data.items.length === 0 && (
+          {debounced && data && data.projects.length === 0 && data.items.length === 0 && !rows.some((r) => r.copy) && (
             <li className="px-3 py-6 text-center text-sm text-muted">No results for “{debounced}”</li>
           )}
           {rows.map((r, i) => (
@@ -124,7 +148,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                   <span className="block truncate text-sm font-medium">{r.title}</span>
                   {r.sub && <span className="block truncate text-xs text-muted">{r.sub}</span>}
                 </span>
-                {i === active && <CornerDownLeft size={14} className="text-faint" />}
+                {i === active &&
+                  (r.copy ? (
+                    <span className="flex shrink-0 items-center gap-1 text-[11px] font-medium opacity-80"><Copy size={12} /> Copy</span>
+                  ) : (
+                    <CornerDownLeft size={14} className="text-faint" />
+                  ))}
               </button>
             </li>
           ))}

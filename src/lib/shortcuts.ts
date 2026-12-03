@@ -13,6 +13,7 @@ export const PAGES = {
   projects: { label: "All projects", href: "/projects" },
   tasks: { label: "Tasks", href: "/tasks" },
   vault: { label: "Password vault", href: "/vault" },
+  commands: { label: "Commands", href: "/commands" },
   shared: { label: "Shared with me", href: "/shared" },
   settings: { label: "Settings", href: "/settings" },
 } as const;

@@ -8,7 +8,7 @@ import { usePathname, useRouter } from "next/navigation";
 import useSWR, { useSWRConfig } from "swr";
 import { projectKeys, warm } from "@/lib/nav";
 import clsx from "clsx";
-import { FolderKanban, KeyRound, ListTodo, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Sun, X, Lock, Pin, Users } from "lucide-react";
+import { FolderKanban, KeyRound, ListTodo, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Sun, X, Lock, Pin, SquareTerminal, Users } from "lucide-react";
 import { toggleUiPref } from "@/lib/ui-prefs";
 import { api, type Me, type Project, type SharedNote } from "@/lib/api";
 import { isMac, matches, targetHref } from "@/lib/shortcuts";
@@ -161,7 +161,7 @@ function Sidebar({ username, rail, onSearch, onNewProject }: { username: string;
   useEffect(() => {
     if (!projects || !rail) return; // the desktop sidebar only, so it runs once
     const order = [...projects.filter((p) => p.pinned), ...projects.filter((p) => !p.pinned)].slice(0, 12);
-    const queue = [["/api/vault"], ...order.map((p) => projectKeys(p.id))];
+    const queue = [["/api/vault"], ["/api/commands"], ...order.map((p) => projectKeys(p.id))];
     let cancelled = false;
     const idle = (fn: () => void) => ("requestIdleCallback" in window ? window.requestIdleCallback(fn, { timeout: 3000 }) : setTimeout(fn, 300));
     const step = () => {
@@ -269,6 +269,7 @@ function Sidebar({ username, rail, onSearch, onNewProject }: { username: string;
             </span>
           ) : undefined,
         )}
+        {nav("/commands", "Commands", SquareTerminal)}
         {nav("/shared", "Shared with me", Users, sharedCount ? <span className="ml-auto text-[12px] font-normal tabular-nums text-faint">{sharedCount}</span> : undefined)}
       </nav>
 
