@@ -196,7 +196,7 @@ export default function WatchLaterPage() {
                   setPlatform("all");
                   toTop(false);
                 }}
-                className={clsx("press flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full px-4", tab === id ? "bg-pane-solid text-fg shadow-sm" : "text-muted")}
+                className={clsx("press flex h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-4 md:flex-none", tab === id ? "bg-pane-solid text-fg shadow-sm" : "text-muted")}
               >
                 {label} <span className="text-[12px] font-medium text-faint tabular-nums">{c}</span>
               </button>
