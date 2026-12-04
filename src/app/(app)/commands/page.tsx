@@ -5,7 +5,7 @@ import clsx from "clsx";
 import { ArrowDownAZ, ClipboardPaste, Clock, Plus, SquareTerminal } from "lucide-react";
 import { Button, Empty } from "@/components/ui/primitives";
 import { FrameSearch, PageFrame } from "@/components/page-frame";
-import { CommandDialog, CommandRow, KIND_ICON, PasteDialog, useCommands } from "@/components/commands";
+import { CommandDialog, CommandRow, KIND_ICON, PasteDialog, QuickAddCommand, useCommands } from "@/components/commands";
 import { KIND_META, KINDS, type Command, type CommandKind } from "@/lib/commands";
 
 type Filter = "all" | CommandKind;
@@ -106,12 +106,15 @@ export default function CommandsPage() {
       }
       panelClassName="p-1.5"
     >
+      <div className="-mx-1.5 -mt-1.5 mb-1 border-b border-line">
+        <QuickAddCommand onPasteList={() => setPaste(true)} />
+      </div>
       {isLoading && !data ? (
         <div className="space-y-1 p-1">{[0, 1, 2, 3, 4].map((i) => <div key={i} className="h-14 animate-pulse rounded-[12px] bg-fg/[0.05]" />)}</div>
       ) : all.length === 0 ? (
         <div className="grid place-items-center px-6 py-16">
           <Empty icon={<SquareTerminal size={22} />} title="Keep your commands one click away">
-            Save Claude session ids (<code className="font-mono">claude --resume …</code>), skills you use often, or any terminal snippet. Paste your whole list at once — names and commands are picked up automatically.
+            Save Claude session ids (<code className="font-mono">claude --resume …</code>), skills you use often, or any terminal snippet. Type one above, like <code className="font-mono">plugin-claude: claude --resume …</code>, and press Enter — or paste your whole list at once.
             <div className="mt-4 flex justify-center gap-2 text-[13px]">
               <Button size="sm" variant="primary" onClick={() => setPaste(true)}><ClipboardPaste size={14} /> Paste a list</Button>
               <Button size="sm" onClick={() => setEdit({})}><Plus size={14} /> Add one</Button>

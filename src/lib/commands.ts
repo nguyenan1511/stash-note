@@ -66,12 +66,18 @@ function strip(line: string) {
     .trim();
 }
 
-const startsLikeCommand = (s: string) => /^(claude|npx|npm|pnpm|yarn|bun|git|cd|docker|vercel|gh|ssh|curl|code|open)\s/.test(s) || /^\/[\w:.-]+(\s|$)/.test(s);
+const CMD_WORDS = "claude|npx|npm|pnpm|yarn|bun|git|cd|docker|vercel|gh|ssh|curl|code|open";
+const startsLikeCommand = (s: string) => new RegExp(`^(${CMD_WORDS})\\s`).test(s) || /^\/[\w:.-]+(\s|$)/.test(s);
+/**
+ * "name claude --resume …", "name - claude …", "name → <id>": a name, a separator (needs a space, so
+ * "plugin-claude" stays one word), then a command or a bare session id.
+ */
+const INLINE = new RegExp(`^(.{1,80}?)(?:\\s*[:=>→—–-]+\\s+|\\s*:\\s*|\\s+)((?:${CMD_WORDS})\\s.+|${UUID.source}.*)$`, "i");
 const looksLikeCommand = (s: string) => startsLikeCommand(s) || UUID.test(s);
 
 /**
  * Turn pasted notes into commands. Understands:
- *   **name:**            name: claude --resume <id>        /brainstorming — what it does
+ *   **name:**            name: claude --resume <id>        name claude --resume <id>        /brainstorming — what it does
  *   claude --resume <id>
  * A label line names the command(s) right below it; a bare command gets a name from its contents.
  */
@@ -85,6 +91,12 @@ export function parseCommands(text: string): CommandInput[] {
     const pair = line.match(/^([^:]{1,80}?)\s*:\s+(.+)$/);
     if (pair && looksLikeCommand(pair[2]) && !startsLikeCommand(line)) {
       push(pair[1], pair[2], "");
+      label = "";
+      continue;
+    }
+    const inline = !startsLikeCommand(line) && line.match(INLINE);
+    if (inline) {
+      push(inline[1], inline[2], "");
       label = "";
       continue;
     }

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import useSWR, { mutate } from "swr";
 import clsx from "clsx";
-import { Check, ClipboardPaste, Copy, MoreHorizontal, Pencil, Pin, PinOff, Sparkles, SquareTerminal, Terminal, Trash2, X } from "lucide-react";
+import { Check, ClipboardPaste, Copy, MoreHorizontal, Pencil, Pin, PinOff, Plus, Sparkles, SquareTerminal, Terminal, Trash2, X } from "lucide-react";
 import { Button, Divider, Field, Input, MenuItem, Modal, Popover, Textarea } from "./ui/primitives";
 import { useToast } from "./ui/toast";
 import { api } from "@/lib/api";
@@ -335,5 +335,103 @@ export function PasteDialog({ open, onClose }: { open: boolean; onClose: () => v
         </div>
       </div>
     </Modal>
+  );
+}
+
+/**
+ * One line, Enter: "plugin-claude: claude --resume <id>" (or "name <id>", "/skill — note", a bare command…).
+ * What will be saved shows underneath as you type; a name you already have gets its command updated.
+ */
+export function QuickAddCommand({ onPasteList }: { onPasteList: () => void }) {
+  const toast = useToast();
+  const { data: existing } = useCommands();
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+  const plan = useMemo(() => planImport(parseCommands(text), existing ?? []), [text, existing]);
+  const toSave = plan.filter((p) => p.action === "new" || p.action === "update");
+
+  const save = async () => {
+    if (!toSave.length || busy) return;
+    setBusy(true);
+    try {
+      await api<ImportCounts>("/api/commands/import", { method: "POST", json: { rows: plan.map((p) => p.row) } });
+      await mutate(COMMANDS_KEY);
+      const one = toSave.length === 1 ? toSave[0] : null;
+      toast(one ? `${one.action === "update" ? "Updated" : "Saved"} · ${one.row.name}` : `Saved ${toSave.length} commands`);
+      setText("");
+    } catch (err) {
+      toast((err as Error).message, "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const typed = text.trim();
+  return (
+    <div className="px-1.5 pb-1.5 pt-1.5">
+      <div className="flex items-center gap-2 rounded-[12px] border border-line bg-panel pl-3 pr-1.5 focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/15">
+        <Plus size={16} className="shrink-0 text-faint" />
+        <input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              save();
+            } else if (e.key === "Escape") setText("");
+          }}
+          onPaste={(e) => {
+            // A multi-line paste goes in whole (an <input> would flatten it to one line).
+            const t = e.clipboardData.getData("text");
+            if (t.includes("\n")) {
+              e.preventDefault();
+              setText(t);
+            }
+          }}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          placeholder="name: claude --resume <id>   ·   /skill — note   ·   any command"
+          aria-label="Add a command"
+          className="h-11 min-w-0 flex-1 bg-transparent font-mono text-[16px] outline-none placeholder:font-sans placeholder:text-faint sm:text-[13.5px]"
+        />
+        {typed ? (
+          <Button size="sm" variant="primary" loading={busy} disabled={!toSave.length} onClick={save} className="shrink-0">
+            {toSave.length > 1 ? `Save ${toSave.length}` : toSave[0]?.action === "update" ? "Update" : "Save"}
+            <kbd className="hidden rounded bg-white/20 px-1 font-sans text-[10.5px] sm:inline">↵</kbd>
+          </Button>
+        ) : (
+          <button onClick={onPasteList} className="press hidden shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[12px] text-faint hover:bg-fg/[0.06] hover:text-fg sm:flex">
+            <ClipboardPaste size={13} /> Paste a list
+          </button>
+        )}
+      </div>
+      {typed && (
+        <div className="mt-1.5 space-y-1 px-1" aria-live="polite">
+          {plan.length === 0 ? (
+            <p className="px-1 text-[12.5px] text-muted">
+              Add the command after the name, e.g. <code className="font-mono">{typed.slice(0, 30)}: claude --resume …</code>
+            </p>
+          ) : (
+            <>
+              {plan.slice(0, 4).map((p, i) => {
+                const I = KIND_ICON[p.row.kind];
+                return (
+                  <div key={i} className={clsx("flex items-center gap-2.5 rounded-[10px] bg-fg/[0.035] px-2 py-1.5", (p.action === "same" || p.action === "dupe") && "opacity-60")}>
+                    <span className={clsx("grid h-6 w-6 shrink-0 place-items-center rounded-[7px]", KIND_TONE[p.row.kind])}><I size={13} /></span>
+                    <span className="shrink-0 text-[13px] font-semibold">{p.row.name}</span>
+                    <CommandText command={p.row.command} className="min-w-0 flex-1 truncate text-[12px]" />
+                    <span className={clsx("shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-semibold", ACTION_CHIP[p.action][1])}>
+                      {p.action === "same" ? "Already saved" : ACTION_CHIP[p.action][0]}
+                    </span>
+                  </div>
+                );
+              })}
+              {plan.length > 4 && <p className="px-1 text-[12px] text-faint">+{plan.length - 4} more</p>}
+            </>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
