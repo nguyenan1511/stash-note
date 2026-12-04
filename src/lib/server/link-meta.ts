@@ -3,7 +3,7 @@ import { safeFetch } from "./safe-fetch";
 
 export type Meta = { title: string; site: string; icon: string; ok: boolean };
 
-const decode = (s: string) =>
+export const decode = (s: string) =>
   s
     .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))
     .replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d)))
@@ -16,7 +16,7 @@ function attr(tag: string, name: string) {
   return m ? m[2] ?? m[3] ?? m[4] ?? "" : "";
 }
 
-function metaContent(html: string, keys: string[]) {
+export function metaContent(html: string, keys: string[]) {
   for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
     const k = (attr(tag, "property") || attr(tag, "name")).toLowerCase();
     if (keys.includes(k)) return decode(attr(tag, "content"));

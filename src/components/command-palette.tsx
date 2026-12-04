@@ -5,7 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import useSWR from "swr";
-import { Search, CornerDownLeft, FileText, Link2, Code2, KeyRound, ListTodo, SquareTerminal, Copy } from "lucide-react";
+import { Search, CornerDownLeft, FileText, Link2, Code2, KeyRound, ListTodo, SquareTerminal, Copy, MonitorPlay } from "lucide-react";
 import { CommandText, KIND_ICON, KIND_TONE, useCopyCommand } from "./commands";
 import type { Command } from "@/lib/commands";
 import { StatusCircle } from "./tasks/task-bits";
@@ -93,6 +93,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
     out.push({ key: "tasks", icon: <ListTodo size={16} className="text-muted" />, title: "Open tasks", go: () => router.push("/tasks") });
     out.push({ key: "vault", icon: <KeyRound size={16} className="text-muted" />, title: "Open password vault", go: () => router.push("/vault") });
     out.push({ key: "commands", icon: <SquareTerminal size={16} className="text-muted" />, title: "Open commands", go: () => router.push("/commands") });
+    out.push({ key: "watch", icon: <MonitorPlay size={16} className="text-muted" />, title: "Open watch later", go: () => router.push("/watch") });
     return out;
   }, [data, all, debounced, router, q, commands, copyCommand]);
 

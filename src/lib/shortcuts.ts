@@ -14,6 +14,7 @@ export const PAGES = {
   tasks: { label: "Tasks", href: "/tasks" },
   vault: { label: "Password vault", href: "/vault" },
   commands: { label: "Commands", href: "/commands" },
+  watch: { label: "Watch later", href: "/watch" },
   shared: { label: "Shared with me", href: "/shared" },
   settings: { label: "Settings", href: "/settings" },
 } as const;

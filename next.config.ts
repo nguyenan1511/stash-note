@@ -6,11 +6,14 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
+  // YouTube thumbnails load straight from YouTube; every other thumbnail comes through /api/media/:id/thumb
+  "img-src 'self' data: blob: https://i.ytimg.com",
   "font-src 'self'",
   "connect-src 'self'",
   // Excalidraw subsets fonts / renders exports in workers
   "worker-src 'self' blob:",
+  // Watch later plays videos with each platform's own embedded player
+  "frame-src https://www.youtube-nocookie.com https://www.tiktok.com https://www.facebook.com",
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "form-action 'self'",

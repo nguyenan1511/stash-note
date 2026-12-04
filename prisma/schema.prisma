@@ -36,6 +36,7 @@ model User {
   taskSharesOwned    TaskListShare[] @relation("TaskSharesOwned")
   taskSharesReceived TaskListShare[] @relation("TaskSharesReceived")
   commands           Command[]
+  savedMedia         SavedMedia[]
 }
 
 model Session {
@@ -239,4 +240,17 @@ model Command {
   updatedAt DateTime  @updatedAt
 
   @@index([userId])
+}
+
+// Watch later. Only the link is stored; platform, title and thumbnail are derived from it when shown (src/lib/media.ts).
+model SavedMedia {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  url       String
+  watched   Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, url])
+  @@index([userId, watched, createdAt])
 }

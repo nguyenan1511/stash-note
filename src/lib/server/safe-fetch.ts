@@ -49,7 +49,9 @@ const safeLookup: net.LookupFunction = (hostname, options, callback) => {
 
 export type SafeResponse = { url: string; status: number; contentType: string; body: Buffer };
 
-export async function safeFetch(input: string, opts: { maxBytes: number; accept: string; timeoutMs?: number }): Promise<SafeResponse> {
+type Opts = { maxBytes: number; accept: string; timeoutMs?: number; userAgent?: string };
+
+export async function safeFetch(input: string, opts: Opts): Promise<SafeResponse> {
   let url = new URL(input);
   for (let hop = 0; hop <= 3; hop++) {
     if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("bad protocol");
@@ -65,7 +67,7 @@ export async function safeFetch(input: string, opts: { maxBytes: number; accept:
   throw new Error("too many redirects");
 }
 
-function request(url: URL, opts: { maxBytes: number; accept: string; timeoutMs?: number }) {
+function request(url: URL, opts: Opts) {
   return new Promise<{ status: number; contentType: string; location?: string; body: Buffer }>((resolve, reject) => {
     const mod = url.protocol === "https:" ? https : http;
     const req = mod.request(
@@ -75,7 +77,7 @@ function request(url: URL, opts: { maxBytes: number; accept: string; timeoutMs?:
         lookup: safeLookup,
         timeout: opts.timeoutMs ?? 5000,
         headers: {
-          "user-agent": "Mozilla/5.0 (compatible; StashLinkPreview/1.0)",
+          "user-agent": opts.userAgent ?? "Mozilla/5.0 (compatible; StashLinkPreview/1.0)",
           accept: opts.accept,
           "accept-encoding": "gzip, deflate, br",
           "accept-language": "en,vi;q=0.8",

@@ -8,7 +8,7 @@ import { usePathname, useRouter } from "next/navigation";
 import useSWR, { useSWRConfig } from "swr";
 import { projectKeys, warm } from "@/lib/nav";
 import clsx from "clsx";
-import { FolderKanban, KeyRound, ListTodo, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Sun, X, Lock, Pin, SquareTerminal, Users } from "lucide-react";
+import { FolderKanban, KeyRound, ListTodo, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Sun, X, Lock, Pin, SquareTerminal, Users, MonitorPlay } from "lucide-react";
 import { toggleUiPref } from "@/lib/ui-prefs";
 import { api, type Me, type Project, type SharedNote } from "@/lib/api";
 import { isMac, matches, targetHref } from "@/lib/shortcuts";
@@ -155,6 +155,7 @@ function Sidebar({ username, rail, onSearch, onNewProject }: { username: string;
   const { data: shared } = useSWR<SharedNote[]>("/api/shared");
   const { data: sharedLists } = useSWR<unknown[]>("/api/shared/tasks");
   const { data: openTasks } = useSWR<Task[]>("/api/tasks");
+  const { data: mediaCount } = useSWR<{ todo: number }>("/api/media/count");
   const { cache } = useSWRConfig();
   // While the browser is idle, load the pages you're most likely to open next: pinned projects first, then the rest
   // of the list (up to 12), plus the vault list. Hovering a project loads it straight away.
@@ -269,6 +270,7 @@ function Sidebar({ username, rail, onSearch, onNewProject }: { username: string;
             </span>
           ) : undefined,
         )}
+        {nav("/watch", "Watch later", MonitorPlay, mediaCount?.todo ? <span className="ml-auto text-[12px] font-normal tabular-nums text-faint">{mediaCount.todo}</span> : undefined)}
         {nav("/commands", "Commands", SquareTerminal)}
         {nav("/shared", "Shared with me", Users, sharedCount ? <span className="ml-auto text-[12px] font-normal tabular-nums text-faint">{sharedCount}</span> : undefined)}
       </nav>
