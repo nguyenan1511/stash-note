@@ -23,3 +23,36 @@ export async function shrinkImage(file: File, maxBytes = MAX_UPLOAD - 200_000): 
   }
   return file; // the server will reject it with a clear message
 }
+
+/**
+ * Turn any picked image (PNG, JPEG, WebP, GIF, SVG…) into a small square WebP for a project logo.
+ * Square-ish images are cropped to fill; very wide or tall ones are fitted whole on a transparent square.
+ */
+export async function makeLogo(file: File, px = 128): Promise<File> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.decoding = "async";
+    img.src = url;
+    await img.decode();
+    const w = img.naturalWidth || px;
+    const h = img.naturalHeight || px;
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = px;
+    const ctx = canvas.getContext("2d")!;
+    ctx.imageSmoothingQuality = "high";
+    const ratio = Math.max(w, h) / Math.min(w, h);
+    const scale = ratio > 1.6 ? px / Math.max(w, h) : px / Math.min(w, h); // fit vs fill
+    const dw = w * scale;
+    const dh = h * scale;
+    ctx.drawImage(img, (px - dw) / 2, (px - dh) / 2, dw, dh);
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/webp", 0.9));
+    if (!blob) throw new Error("Couldn't read that image");
+    const type = blob.type || "image/webp";
+    return new File([blob], "logo." + type.split("/")[1], { type });
+  } catch {
+    throw new Error("Couldn't read that image");
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}

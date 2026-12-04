@@ -16,7 +16,8 @@ export const PROJECT_COLORS = ["indigo", "violet", "pink", "rose", "orange", "am
 export const projectInput = z.object({
   name: z.string().trim().min(1, "Name is required").max(80),
   description: z.string().trim().max(500).optional(),
-  icon: z.string().max(24).optional(),
+  // a built-in icon key (or legacy emoji), or an uploaded logo: "img:<file id>"
+  icon: z.string().max(40).refine((v) => !v.startsWith("img:") || /^img:[a-z0-9]{20,36}$/.test(v), "Invalid logo").optional(),
   color: z.enum(PROJECT_COLORS).optional(),
   pinned: z.boolean().optional(),
 });

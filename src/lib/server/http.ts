@@ -48,3 +48,11 @@ export async function checkProject(userId: string, projectId?: string | null) {
   if (projectId && !(await db.project.findFirst({ where: { id: projectId, userId } })))
     throw new HttpError(400, "Project not found");
 }
+
+/** An "img:<file id>" project icon must point at an image this user uploaded. */
+export async function checkLogo(userId: string, icon?: string | null) {
+  if (!icon?.startsWith("img:")) return;
+  const { db } = await import("./db");
+  const ok = await db.fileBlob.findFirst({ where: { id: icon.slice(4), userId, mime: { startsWith: "image/" } }, select: { id: true } });
+  if (!ok) throw new HttpError(400, "Logo not found");
+}

@@ -20,7 +20,26 @@ const LEGACY: Record<string, string> = {
 
 export const iconKey = (value?: string | null) => (value && PROJECT_ICONS[value] ? value : LEGACY[value ?? ""] ?? "folder");
 
+/** An uploaded logo is stored in `icon` as "img:<file id>". */
+export const LOGO_PREFIX = "img:";
+export const logoId = (value?: string | null) => (value?.startsWith(LOGO_PREFIX) ? value.slice(LOGO_PREFIX.length) : null);
+
 export function ProjectIcon({ value, size = 16, strokeWidth = 1.8, className, style }: { value?: string | null; size?: number; strokeWidth?: number; className?: string; style?: React.CSSProperties }) {
+  const logo = logoId(value);
+  if (logo)
+    return (
+      <img
+        src={`/api/files/${logo}`}
+        alt=""
+        aria-hidden
+        draggable={false}
+        decoding="async"
+        width={size}
+        height={size}
+        className={`shrink-0 select-none object-cover ${className ?? ""}`}
+        style={{ width: size, height: size, borderRadius: Math.max(3, Math.round(size * 0.24)) }}
+      />
+    );
   const Icon = PROJECT_ICONS[iconKey(value)];
   return <Icon size={size} strokeWidth={strokeWidth} className={className} style={style} aria-hidden />;
 }

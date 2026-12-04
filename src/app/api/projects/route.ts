@@ -1,5 +1,5 @@
 import { db } from "@/lib/server/db";
-import { handler, json, parse, requireUser } from "@/lib/server/http";
+import { checkLogo, handler, json, parse, requireUser } from "@/lib/server/http";
 import { projectInput } from "@/lib/validation";
 
 export const GET = handler(async () => {
@@ -15,6 +15,7 @@ export const GET = handler(async () => {
 export const POST = handler(async (req: Request) => {
   const u = await requireUser();
   const data = await parse(req, projectInput);
+  await checkLogo(u.id, data.icon);
   const project = await db.project.create({ data: { ...data, userId: u.id } });
   return json(project, 201);
 });

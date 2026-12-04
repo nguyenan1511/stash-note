@@ -6,7 +6,8 @@ const IMAGES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 export const GET = handler(async (_req: Request, { params }: { params: Promise<{ id: string }> }) => {
   const u = await requireUser();
   const { id } = await params;
-  // Owner, someone an image note holding this file was shared with, or a viewer of a task list it is attached to.
+  // Owner, someone an image note holding this file was shared with, a viewer of a task list it is attached to,
+  // or someone something from the project it is the logo of was shared with.
   const f = await db.fileBlob.findFirst({
     where: {
       id,
@@ -14,6 +15,17 @@ export const GET = handler(async (_req: Request, { params }: { params: Promise<{
         { userId: u.id },
         { user: { items: { some: { type: "image", content: id, shares: { some: { userId: u.id } } } } } },
         { taskResources: { some: { task: { project: { taskShares: { some: { userId: u.id } } } } } } },
+        // the logo of a project whose task list or notes were shared with me
+        {
+          user: {
+            projects: {
+              some: {
+                icon: "img:" + id,
+                OR: [{ taskShares: { some: { userId: u.id } } }, { items: { some: { shares: { some: { userId: u.id } } } } }],
+              },
+            },
+          },
+        },
       ],
     },
   });
