@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { SITE_HOST } from "@/lib/site";
 
-// Old addresses of the production site; they all move to www.stashnote.space.
-const OLD_HOSTS = new Set(["stash-notes.vercel.app", "stashnote.space"]);
+// Old address of the production site; it moves to stashnote.space.
+// www ↔ bare domain is left to the domain settings in Vercel: redirecting it here as well could loop with them.
+const OLD_HOSTS = new Set(["stash-notes.vercel.app"]);
 
 export function middleware(req: NextRequest) {
   const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? "";
