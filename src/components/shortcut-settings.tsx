@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import useSWR, { mutate } from "swr";
 import clsx from "clsx";
-import { AlertTriangle, ChevronDown, ExternalLink, FileText, FolderKanban, Keyboard, ListTodo, Pencil, Plus, Trash2 } from "lucide-react";
+import { AlertTriangle, ExternalLink, FileText, FolderKanban, Keyboard, ListTodo, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button, Field, Input, Modal } from "./ui/primitives";
 import { useToast } from "./ui/toast";
+import { Select } from "./ui/select";
 import { ProjectIcon } from "./project-icon";
 import { api, type Me, type Project } from "@/lib/api";
 import {
@@ -147,17 +148,6 @@ function TargetLine({ s, projects }: { s: Shortcut; projects?: Project[] }) {
   );
 }
 
-function Select({ className, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
-    <div className={clsx("relative", className)}>
-      <select
-        {...props}
-        className="h-11 w-full appearance-none rounded-[11px] border border-line bg-panel px-3.5 pr-9 text-[16px] outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15 sm:text-[15px]"
-      />
-      <ChevronDown size={15} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-faint" />
-    </div>
-  );
-}
 
 function Segmented<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: React.ReactNode }[]; onChange: (v: T) => void }) {
   return (
@@ -288,13 +278,7 @@ function ShortcutDialog({
         {kind === "project" &&
           (projects.length ? (
             <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_170px]">
-              <Select aria-label="Project" value={projectId} onChange={(e) => setProjectId(e.target.value)}>
-                {projects.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </Select>
+              <Select aria-label="Project" value={projectId} onChange={setProjectId} options={projects.map((p) => ({ value: p.id, label: p.name }))} />
               <Segmented
                 value={tab}
                 onChange={setTab}
@@ -309,13 +293,12 @@ function ShortcutDialog({
           ))}
 
         {kind === "page" && (
-          <Select aria-label="Page" value={page} onChange={(e) => setPage(e.target.value as PageKey)}>
-            {(Object.keys(PAGES) as PageKey[]).map((k) => (
-              <option key={k} value={k}>
-                {PAGES[k].label}
-              </option>
-            ))}
-          </Select>
+          <Select
+            aria-label="Page"
+            value={page}
+            onChange={(v) => setPage(v as PageKey)}
+            options={(Object.keys(PAGES) as PageKey[]).map((k) => ({ value: k, label: PAGES[k].label }))}
+          />
         )}
 
         {kind === "url" && (

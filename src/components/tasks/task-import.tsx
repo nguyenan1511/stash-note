@@ -3,7 +3,7 @@
 import { useMemo, useRef, useState } from "react";
 import { mutate } from "swr";
 import clsx from "clsx";
-import { ArrowLeft, ChevronDown, FileSpreadsheet, Link2, Loader2, Upload } from "lucide-react";
+import { ArrowLeft, FileSpreadsheet, Link2, Loader2, Upload } from "lucide-react";
 import { Button, Input, Modal } from "../ui/primitives";
 import { useToast } from "../ui/toast";
 import { api } from "@/lib/api";
@@ -25,6 +25,7 @@ import {
 import { PRIORITY_META, STATUS_META, type Task } from "@/lib/tasks";
 import { OPEN_TASKS_KEY, projectTasksKey } from "./use-tasks";
 import { PriorityDot, StatusCircle, TagPill } from "./task-bits";
+import { Select } from "@/components/ui/select";
 
 type Source = { name: string; sheets: { name: string; grid: Grid }[]; sheet: number };
 const PREF_KEY = (projectId: string) => `stash:import:${projectId}`;
@@ -205,22 +206,18 @@ function MapStep({ source, setSource, projectId, tasks, onDone }: { source: Sour
         <span className="min-w-0 truncate font-medium">{source.name}</span>
         {source.sheets.length > 1 && (
           <Select
+            size="sm"
             aria-label="Sheet"
             value={String(source.sheet)}
-            onChange={(e) => {
-              const sheet = Number(e.target.value);
+            onChange={(v) => {
+              const sheet = Number(v);
               setSource({ ...source, sheet });
               const g = source.sheets[sheet].grid;
               reset(g, guessHasHeader(g));
             }}
-            className="w-44"
-          >
-            {source.sheets.map((s, i) => (
-              <option key={i} value={i}>
-                {s.name}
-              </option>
-            ))}
-          </Select>
+            className="!w-44"
+            options={source.sheets.map((s, i) => ({ value: String(i), label: s.name }))}
+          />
         )}
         <label className="ml-auto flex cursor-pointer items-center gap-2 text-muted">
           <input type="checkbox" checked={hasHeader} onChange={(e) => reset(grid, e.target.checked)} className="h-4 w-4 accent-[var(--accent)]" />
@@ -235,14 +232,13 @@ function MapStep({ source, setSource, projectId, tasks, onDone }: { source: Sour
               {FIELD_META[f].label}
               <span className="truncate text-[11.5px] font-normal text-faint">{FIELD_META[f].hint}</span>
             </span>
-            <Select value={String(mapping[f])} onChange={(e) => setMapping({ ...mapping, [f]: Number(e.target.value) })} aria-label={FIELD_META[f].label}>
-              <option value="-1">— Not used —</option>
-              {Array.from({ length: width }, (_, i) => (
-                <option key={i} value={i}>
-                  {colName(i)}
-                </option>
-              ))}
-            </Select>
+            <Select
+              size="sm"
+              value={String(mapping[f])}
+              onChange={(v) => setMapping({ ...mapping, [f]: Number(v) })}
+              aria-label={FIELD_META[f].label}
+              options={[{ value: "-1", label: "— Not used —", text: "not used" }, ...Array.from({ length: width }, (_, i) => ({ value: String(i), label: colName(i) }))]}
+            />
           </label>
         ))}
       </div>
@@ -324,14 +320,3 @@ function MapStep({ source, setSource, projectId, tasks, onDone }: { source: Sour
   );
 }
 
-function Select({ className, ...props }: React.SelectHTMLAttributes<HTMLSelectElement>) {
-  return (
-    <div className={clsx("relative", className)}>
-      <select
-        {...props}
-        className="h-9 w-full appearance-none rounded-[9px] border border-line bg-panel px-3 pr-8 text-[14px] outline-none transition focus:border-accent focus:ring-4 focus:ring-accent/15"
-      />
-      <ChevronDown size={14} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-faint" />
-    </div>
-  );
-}

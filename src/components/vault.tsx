@@ -12,6 +12,7 @@ import { api, secretKind, type Project, type Secret, type SecretKind, type Vault
 import { decryptJson, encryptJson, generatePassword } from "@/lib/crypto";
 import { parseCredential } from "@/lib/credentials";
 import { parseQuick } from "@/lib/quick";
+import { Select } from "@/components/ui/select";
 
 /** Fetches ciphertext and decrypts it on-device with the in-memory vault key. */
 export function useVaultEntries() {
@@ -337,14 +338,12 @@ export function SecretDialog({
                 </Field>
               )}
               <Field label="Link to a project">
-                <select value={projectId} onChange={(e) => setProjectId(e.target.value)} className="h-11 w-full rounded-[11px] border border-line bg-panel px-3 text-[15px] outline-none focus:border-accent">
-                  <option value="">— None —</option>
-                  {projects?.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
+                <Select
+                  aria-label="Link to a project"
+                  value={projectId}
+                  onChange={setProjectId}
+                  options={[{ value: "", label: "— None —", text: "none" }, ...(projects ?? []).map((p) => ({ value: p.id, label: p.name }))]}
+                />
               </Field>
             </div>
           )}
