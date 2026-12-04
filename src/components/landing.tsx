@@ -28,7 +28,6 @@ import { reveal, REVEAL_BOOT } from "@/lib/reveal";
 // Visual language of the share card (docs/Stash-brand-assets/og/og-dark.png): big type, hairline glass cards and a
 // soft glow — in light or dark, following the visitor's theme (switchable from the nav). Renders on the server.
 
-const REGISTER = "/login?mode=register";
 const WRAP = "mx-auto w-full max-w-6xl px-5 sm:px-8";
 
 /* ---------- small building blocks ---------- */
@@ -85,10 +84,10 @@ function Nav({ c, lang }: { c: LandingCopy; lang: Lang }) {
           <span className="sr-only"> — {c.nav.otherLang}</span>
         </Link>
         <ThemeToggle label={c.nav.theme} className="!h-8 !w-8" />
-        <Link href="/login" className="press hidden rounded-full px-3 py-1.5 text-[13.5px] font-medium text-fg/80 hover:text-fg sm:block">
+        <Link href={c.nav.signInHref} className="press hidden rounded-full px-3 py-1.5 text-[13.5px] font-medium text-fg/80 hover:text-fg sm:block">
           {c.nav.signIn}
         </Link>
-        <Link href={REGISTER} className="press ml-1 rounded-full bg-fg px-3.5 py-1.5 text-[13.5px] font-semibold text-bg hover:bg-fg/90">
+        <Link href={c.nav.registerHref} className="press ml-1 rounded-full bg-fg px-3.5 py-1.5 text-[13.5px] font-semibold text-bg hover:bg-fg/90">
           {c.nav.getStarted}
         </Link>
       </nav>
@@ -114,10 +113,10 @@ function Hero({ c }: { c: LandingCopy }) {
           </h1>
           <p {...reveal("up", 180)} className="mt-4 max-w-lg text-[16px] leading-relaxed text-fg/60 sm:text-[17px]">{c.hero.sub}</p>
           <div {...reveal("up", 270)} className="mt-7 flex flex-wrap gap-2.5">
-            <Link href={REGISTER} className={btnPrimary}>
+            <Link href={c.nav.registerHref} className={btnPrimary}>
               {c.hero.cta} <ArrowRight size={17} />
             </Link>
-            <Link href="/login" className={btnGhost}>
+            <Link href={c.nav.signInHref} className={btnGhost}>
               {c.hero.signIn}
             </Link>
           </div>
@@ -474,10 +473,10 @@ function Closing({ c }: { c: LandingCopy }) {
               </div>
             </div>
             <div className="flex shrink-0 flex-wrap gap-3">
-              <Link href={REGISTER} className={btnPrimary}>
+              <Link href={c.nav.registerHref} className={btnPrimary}>
                 {c.hero.cta} <ArrowRight size={17} />
               </Link>
-              <Link href="/login" className={btnGhost}>
+              <Link href={c.nav.signInHref} className={btnGhost}>
                 {c.hero.signIn}
               </Link>
             </div>
@@ -511,7 +510,7 @@ export function Landing({ lang = "en" }: { lang?: Lang }) {
           <span className="flex flex-wrap justify-center gap-5">
             <a href="#features" className="hover:text-fg">{c.nav.features}</a>
             <a href="#security" className="hover:text-fg">{c.nav.security}</a>
-            <Link href="/login" className="hover:text-fg">{c.nav.signIn}</Link>
+            <Link href={c.nav.signInHref} className="hover:text-fg">{c.nav.signIn}</Link>
             <Link href={c.nav.otherHref} hrefLang={lang === "vi" ? "en" : "vi"} className="hover:text-fg">{c.nav.otherLang}</Link>
           </span>
         </div>

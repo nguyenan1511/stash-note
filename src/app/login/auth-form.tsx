@@ -1,22 +1,46 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { Check, Eye, EyeOff, Loader2, X } from "lucide-react";
-import { Button, Input } from "@/components/ui/primitives";
+import { ArrowRight, Check, Eye, EyeOff, KeyRound, Loader2, X } from "lucide-react";
 import { useVault } from "@/components/vault-context";
 import { api, type Me } from "@/lib/api";
 import { createVaultKey, deriveKeys, KDF_ITERATIONS, randomSalt, unwrapVaultKey } from "@/lib/crypto";
+import type { AuthCopy } from "./auth-copy";
 
+type Mode = "login" | "register";
 type Avail = { state: "idle" | "checking" | "ok" | "bad"; msg: string };
 
-/** Minimal auth: sign in (username/email + password) or sign up (username + password + confirm). */
-export function AuthForm({ initialMode = "login" }: { initialMode?: "login" | "register" }) {
+/** 0 = under 8 characters, then 1–4 by length and character variety. A hint only; the rule is just 8+. */
+function strength(pw: string) {
+  if (pw.length < 8) return 0;
+  let s = 1;
+  if (pw.length >= 12) s++;
+  if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) s++;
+  if (/\d/.test(pw) && /[^A-Za-z0-9]/.test(pw)) s++;
+  return Math.min(s, 4);
+}
+
+const field =
+  "h-11 w-full rounded-[12px] border border-fg/[0.12] bg-bg/60 px-3.5 text-[16px] outline-none transition placeholder:text-fg/35 focus:border-fg/40 focus:ring-4 focus:ring-fg/[0.07] sm:text-[15px]";
+
+function Label({ htmlFor, children, aside }: { htmlFor: string; children: React.ReactNode; aside?: React.ReactNode }) {
+  return (
+    <div className="mb-1.5 flex items-center justify-between px-0.5">
+      <label htmlFor={htmlFor} className="text-[13px] font-medium text-fg/75">
+        {children}
+      </label>
+      {aside}
+    </div>
+  );
+}
+
+/** Sign in (username/email + password) or sign up (username + password + confirm). Keys are derived in the browser. */
+export function AuthForm({ c, initialMode = "login" }: { c: AuthCopy; initialMode?: Mode }) {
   const router = useRouter();
   const { setKey } = useVault();
-  const [mode, setMode] = useState<"login" | "register">(initialMode);
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -33,21 +57,28 @@ export function AuthForm({ initialMode = "login" }: { initialMode?: "login" | "r
     const t = setTimeout(async () => {
       try {
         const r = await api<{ available: boolean; reason: string }>("/api/auth/username", { method: "POST", json: { username } });
-        setAvail(r.available ? { state: "ok", msg: "Available" } : { state: "bad", msg: r.reason });
+        setAvail(r.available ? { state: "ok", msg: c.available } : { state: "bad", msg: r.reason });
       } catch {
         setAvail({ state: "idle", msg: "" });
       }
     }, 350);
     return () => clearTimeout(t);
-  }, [username, isRegister]);
+  }, [username, isRegister, c.available]);
 
-  const switchMode = (m: typeof mode) => {
+  const switchMode = (m: Mode) => {
+    if (m === mode) return;
     setMode(m);
     setError("");
     setPassword("");
     setConfirm("");
+    // keep the address in step, so a refresh or shared link opens the same tab
+    const url = new URL(window.location.href);
+    if (m === "register") url.searchParams.set("mode", "register");
+    else url.searchParams.delete("mode");
+    window.history.replaceState(null, "", url);
   };
 
+  const score = strength(password);
   const mismatch = isRegister && confirm.length > 0 && confirm !== password;
   const canSubmit = isRegister
     ? avail.state === "ok" && password.length >= 8 && password === confirm
@@ -57,8 +88,8 @@ export function AuthForm({ initialMode = "login" }: { initialMode?: "login" | "r
     e.preventDefault();
     setError("");
     if (isRegister) {
-      if (password.length < 8) return setError("Password needs at least 8 characters");
-      if (password !== confirm) return setError("Passwords don't match");
+      if (password.length < 8) return setError(c.tooShort);
+      if (password !== confirm) return setError(c.mismatch);
     }
     setBusy(true);
     try {
@@ -78,26 +109,59 @@ export function AuthForm({ initialMode = "login" }: { initialMode?: "login" | "r
       router.replace("/projects");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(err instanceof Error ? err.message : c.failed);
       setBusy(false);
     }
   }
 
   return (
-    <main className="grid min-h-dvh place-items-center px-5 py-10">
-      <div className="w-full max-w-[340px]">
-        <div className="mb-8 flex flex-col items-center gap-3 text-center">
-          <Link href="/" aria-label="Stash home">
-            <img src="/icon.svg" alt="" className="h-10 w-10 dark:invert" />
-          </Link>
-          <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{isRegister ? "Create account" : "Sign in to Stash"}</h1>
+    <section className="mx-auto w-full max-w-[400px] animate-pop lg:mx-0 lg:justify-self-end">
+      <div className="rounded-[24px] border border-fg/[0.1] bg-pane-solid/80 p-6 shadow-[0_30px_80px_-40px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:p-7">
+        {/* Sign in / Create account */}
+        <div role="tablist" className="grid grid-cols-2 rounded-full border border-fg/[0.08] bg-fg/[0.04] p-1 text-[13.5px] font-medium">
+          {(["login", "register"] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              role="tab"
+              aria-selected={mode === m}
+              onClick={() => switchMode(m)}
+              className={clsx(
+                "press h-8 rounded-full transition-colors",
+                mode === m ? "bg-bg text-fg shadow-[0_1px_3px_rgba(0,0,0,0.12)] ring-1 ring-fg/[0.08]" : "text-fg/55 hover:text-fg",
+              )}
+            >
+              {c.tabs[m]}
+            </button>
+          ))}
         </div>
 
-        <form onSubmit={submit} className="space-y-3">
-          <div>
-            <div className="relative">
-              <Input
-                key={mode}
+        <div key={mode} className="animate-fade">
+          <h1 className="mt-6 text-[24px] font-semibold tracking-[-0.025em]">{c.title[mode]}</h1>
+          <p className="mt-1 text-[14px] leading-relaxed text-fg/55">{c.sub[mode]}</p>
+
+          <form onSubmit={submit} className="mt-6 space-y-4" noValidate>
+            <div>
+              <Label
+                htmlFor="auth-username"
+                aside={
+                  isRegister && (avail.state === "checking" || avail.state === "ok") ? (
+                    <span
+                      className={clsx(
+                        "flex items-center gap-1 text-[12px]",
+                        avail.state === "ok" ? "text-emerald-600 dark:text-emerald-400" : "text-fg/45",
+                      )}
+                    >
+                      {avail.state === "checking" ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
+                      {avail.state === "checking" ? c.checking : avail.msg}
+                    </span>
+                  ) : null
+                }
+              >
+                {isRegister ? c.username : c.usernameOrEmail}
+              </Label>
+              <input
+                id="auth-username"
                 autoFocus
                 required
                 autoComplete="username"
@@ -105,83 +169,104 @@ export function AuthForm({ initialMode = "login" }: { initialMode?: "login" | "r
                 spellCheck={false}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder={isRegister ? "Username" : "Username or email"}
-                aria-label="Username"
-                className={clsx("pr-9", isRegister && avail.state === "bad" && "!border-danger")}
+                aria-invalid={isRegister && avail.state === "bad"}
+                className={clsx(field, isRegister && avail.state === "bad" && "!border-danger")}
               />
-              {isRegister && avail.state !== "idle" && (
-                <span className="absolute right-3 top-3.5">
-                  {avail.state === "checking" ? (
-                    <Loader2 size={16} className="animate-spin text-faint" />
-                  ) : avail.state === "ok" ? (
-                    <Check size={16} className="text-emerald-500" />
-                  ) : (
-                    <X size={16} className="text-danger" />
-                  )}
-                </span>
+              {isRegister && avail.state === "bad" && (
+                <p className="mt-1.5 flex items-center gap-1 px-0.5 text-[12px] text-danger">
+                  <X size={12} className="shrink-0" /> {avail.msg}
+                </p>
               )}
             </div>
-            {isRegister && avail.state === "bad" && <p className="mt-1 px-1 text-[12px] text-danger">{avail.msg}</p>}
-          </div>
 
-          <div className="relative">
-            <Input
-              required
-              type={show ? "text" : "password"}
-              autoComplete={isRegister ? "new-password" : "current-password"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Password"
-              aria-label="Password"
-              className="pr-10"
-            />
-            <button
-              type="button"
-              onClick={() => setShow((s) => !s)}
-              className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-full text-faint hover:text-fg"
-              aria-label={show ? "Hide password" : "Show password"}
-              tabIndex={-1}
-            >
-              {show ? <EyeOff size={16} /> : <Eye size={16} />}
-            </button>
-          </div>
-
-          {isRegister && (
             <div>
-              <Input
-                required
-                type={show ? "text" : "password"}
-                autoComplete="new-password"
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                placeholder="Confirm password"
-                aria-label="Confirm password"
-                className={clsx(mismatch && "!border-danger")}
-              />
-              {mismatch && <p className="mt-1 px-1 text-[12px] text-danger">Passwords don&apos;t match</p>}
+              <Label htmlFor="auth-password">{c.password}</Label>
+              <div className="relative">
+                <input
+                  id="auth-password"
+                  required
+                  type={show ? "text" : "password"}
+                  autoComplete={isRegister ? "new-password" : "current-password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className={clsx(field, "pr-11")}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShow((s) => !s)}
+                  className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-full text-fg/45 hover:bg-fg/[0.06] hover:text-fg"
+                  aria-label={show ? c.hide : c.show}
+                >
+                  {show ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+              {isRegister && password.length > 0 && (
+                <div className="mt-2 flex items-center gap-2 px-0.5" aria-live="polite">
+                  <div className="grid flex-1 grid-cols-4 gap-1">
+                    {[1, 2, 3, 4].map((i) => (
+                      <span
+                        key={i}
+                        className={clsx(
+                          "h-1 rounded-full transition-colors duration-300",
+                          score >= i ? (score <= 1 ? "bg-danger" : score === 2 ? "bg-amber-500" : "bg-emerald-500") : "bg-fg/[0.1]",
+                        )}
+                      />
+                    ))}
+                  </div>
+                  <span className="w-16 text-right text-[11.5px] text-fg/50">{c.strength[score]}</span>
+                </div>
+              )}
             </div>
-          )}
 
-          {error && (
-            <p role="alert" className="rounded-[10px] bg-danger/10 px-3 py-2 text-[13px] text-danger">
-              {error}
-            </p>
-          )}
+            {isRegister && (
+              <div>
+                <Label htmlFor="auth-confirm">{c.confirm}</Label>
+                <input
+                  id="auth-confirm"
+                  required
+                  type={show ? "text" : "password"}
+                  autoComplete="new-password"
+                  value={confirm}
+                  onChange={(e) => setConfirm(e.target.value)}
+                  aria-invalid={mismatch}
+                  className={clsx(field, mismatch && "!border-danger")}
+                />
+                {mismatch && <p className="mt-1.5 px-0.5 text-[12px] text-danger">{c.mismatch}</p>}
+              </div>
+            )}
 
-          <Button type="submit" variant="primary" className="h-11 w-full text-[15px]" loading={busy} disabled={!canSubmit && !busy}>
-            {isRegister ? "Create account" : "Sign in"}
-          </Button>
+            {error && (
+              <p role="alert" className="rounded-[10px] bg-danger/10 px-3 py-2 text-[13px] text-danger">
+                {error}
+              </p>
+            )}
 
-          {isRegister && <p className="text-center text-[12px] text-faint">Your password encrypts your vault and can&apos;t be reset.</p>}
-        </form>
+            <button
+              type="submit"
+              disabled={(!canSubmit && !busy) || busy}
+              className="press group flex h-11 w-full items-center justify-center gap-2 rounded-full bg-fg text-[15px] font-semibold text-bg transition hover:bg-fg/90 disabled:opacity-40"
+            >
+              {busy ? <Loader2 size={16} className="animate-spin" /> : null}
+              {c.submit[mode]}
+              {!busy && <ArrowRight size={16} className="transition-transform group-enabled:group-hover:translate-x-0.5" />}
+            </button>
 
-        <p className="mt-6 text-center text-[13.5px] text-muted">
-          {isRegister ? "Already have an account? " : "New here? "}
-          <button type="button" onClick={() => switchMode(isRegister ? "login" : "register")} className="font-semibold text-fg hover:underline">
-            {isRegister ? "Sign in" : "Create an account"}
-          </button>
-        </p>
+            {isRegister && (
+              <p className="flex gap-2.5 rounded-[12px] border border-fg/[0.08] bg-fg/[0.03] px-3 py-2.5 text-[12.5px] leading-relaxed text-fg/60">
+                <KeyRound size={14} className="mt-0.5 shrink-0" />
+                {c.warning}
+              </p>
+            )}
+          </form>
+        </div>
       </div>
-    </main>
+
+      <p className="mt-5 text-center text-[13.5px] text-fg/55">
+        {c.switch[mode][0]}{" "}
+        <button type="button" onClick={() => switchMode(isRegister ? "login" : "register")} className="font-semibold text-fg hover:underline">
+          {c.switch[mode][1]}
+        </button>
+      </p>
+    </section>
   );
 }

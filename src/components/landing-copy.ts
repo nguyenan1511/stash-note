@@ -6,7 +6,7 @@ export type Lang = "en" | "vi";
 type Card = { t: string; d: string };
 
 export type LandingCopy = {
-  nav: { features: string; security: string; signIn: string; getStarted: string; theme: string; otherLang: string; otherHref: string };
+  nav: { features: string; security: string; signIn: string; getStarted: string; theme: string; otherLang: string; otherHref: string; signInHref: string; registerHref: string };
   hero: { badge: string; h1: [string, string]; sub: string; cta: string; signIn: string; fine: string; search: string };
   demo: { paste: string; saved: string; copied: string; notes: string };
   how: { eyebrow: string; title: string; steps: [Card, Card, Card] };
@@ -29,7 +29,7 @@ export type LandingCopy = {
 
 export const COPY: Record<Lang, LandingCopy> = {
   en: {
-    nav: { features: "Features", security: "Security", signIn: "Sign in", getStarted: "Get started", theme: "Toggle dark mode", otherLang: "Tiếng Việt", otherHref: "/vi" },
+    nav: { features: "Features", security: "Security", signIn: "Sign in", getStarted: "Get started", theme: "Toggle dark mode", otherLang: "Tiếng Việt", otherHref: "/vi", signInHref: "/login", registerHref: "/login?mode=register" },
     hero: {
       badge: "Private by default · vault encrypted on your device",
       h1: ["Save it once.", "Find it in a second."],
@@ -82,7 +82,7 @@ export const COPY: Record<Lang, LandingCopy> = {
   },
 
   vi: {
-    nav: { features: "Tính năng", security: "Bảo mật", signIn: "Đăng nhập", getStarted: "Bắt đầu", theme: "Đổi giao diện sáng / tối", otherLang: "English", otherHref: "/" },
+    nav: { features: "Tính năng", security: "Bảo mật", signIn: "Đăng nhập", getStarted: "Bắt đầu", theme: "Đổi giao diện sáng / tối", otherLang: "English", otherHref: "/", signInHref: "/login?lang=vi", registerHref: "/login?mode=register&lang=vi" },
     hero: {
       badge: "Riêng tư mặc định · vault mã hoá ngay trên máy bạn",
       h1: ["Lưu một lần.", "Tìm trong một giây."],
