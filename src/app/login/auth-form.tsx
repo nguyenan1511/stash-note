@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
 import { Check, Eye, EyeOff, Loader2, X } from "lucide-react";
@@ -12,10 +13,10 @@ import { createVaultKey, deriveKeys, KDF_ITERATIONS, randomSalt, unwrapVaultKey 
 type Avail = { state: "idle" | "checking" | "ok" | "bad"; msg: string };
 
 /** Minimal auth: sign in (username/email + password) or sign up (username + password + confirm). */
-export function AuthForm() {
+export function AuthForm({ initialMode = "login" }: { initialMode?: "login" | "register" }) {
   const router = useRouter();
   const { setKey } = useVault();
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "register">(initialMode);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
@@ -86,7 +87,9 @@ export function AuthForm() {
     <main className="grid min-h-dvh place-items-center px-5 py-10">
       <div className="w-full max-w-[340px]">
         <div className="mb-8 flex flex-col items-center gap-3 text-center">
-          <img src="/icon.svg" alt="" className="h-10 w-10 dark:invert" />
+          <Link href="/" aria-label="Stash home">
+            <img src="/icon.svg" alt="" className="h-10 w-10 dark:invert" />
+          </Link>
           <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{isRegister ? "Create account" : "Sign in to Stash"}</h1>
         </div>
 

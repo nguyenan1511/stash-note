@@ -6,7 +6,9 @@ import { db } from "./db";
 
 const scryptAsync = promisify(scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 
-export const SESSION_COOKIE = "pn_session";
+// "__Host-" makes browsers refuse the cookie unless it is Secure, host-only and path=/ — so no subdomain or
+// plain-http page can set or overwrite it. Local dev runs over http, where the prefix isn't allowed.
+export const SESSION_COOKIE = process.env.NODE_ENV === "production" ? "__Host-pn_session" : "pn_session";
 const SESSION_DAYS = 30;
 
 function secret() {

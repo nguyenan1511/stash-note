@@ -3,6 +3,7 @@ import { EXCALIDRAW_BOOT_SCRIPT } from "@/lib/excalidraw-boot";
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Sriracha } from "next/font/google";
 import { Providers } from "@/components/providers";
+import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin", "latin-ext", "vietnamese"] });
@@ -12,11 +13,24 @@ const mono = JetBrains_Mono({ variable: "--font-jetbrains", style: ["normal", "i
 const hand = Sriracha({ variable: "--font-sketch", weight: "400", subsets: ["latin", "latin-ext", "vietnamese"] });
 
 export const metadata: Metadata = {
-  title: "Stash — project notes & secrets",
-  description: "Keep every link, note, image and password for your projects in one tidy place.",
+  metadataBase: new URL(SITE_URL),
+  title: { default: SITE_TITLE, template: `%s · ${SITE_NAME}` },
+  description: SITE_DESCRIPTION,
+  applicationName: SITE_NAME,
+  keywords: ["project notes", "note app", "password vault", "link manager", "watch later", "developer notes", "snippets", "Stash"],
+  alternates: { canonical: "/" },
+  openGraph: { type: "website", url: SITE_URL, siteName: SITE_NAME, title: SITE_TITLE, description: SITE_DESCRIPTION, locale: "en_US" },
+  twitter: { card: "summary_large_image", title: SITE_TITLE, description: SITE_DESCRIPTION },
+  formatDetection: { telephone: false, email: false, address: false },
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Stash", statusBarStyle: "black-translucent" },
-  icons: { icon: "/icon.svg", apple: "/icon.svg" },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "32x32" },
+      { url: "/favicon.svg", type: "image/svg+xml" },
+    ],
+    apple: "/apple-touch-icon.png",
+  },
 };
 
 export const viewport: Viewport = {
