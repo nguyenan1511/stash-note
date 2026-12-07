@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { Check, ChevronDown, Code2, Copy, ExternalLink, MoreHorizontal, Palette, Search, Trash2 } from "lucide-react";
 import { useCopy } from "../ui/toast";
@@ -117,6 +117,12 @@ function splitCode(value: string, offset: number, counter: { n: number }): (Text
 }
 
 /**
+ * What the backdrop needs to place link icons inside the text: how many characters fit on a line, and which line
+ * holds the caret (that line is drawn exactly like the textarea, so the caret sits where you see it).
+ */
+const LineCtx = createContext<{ cols: number; caretLine: number | null }>({ cols: 0, caretLine: null });
+
+/**
  * Where a link's favicon can go without moving any character (the backdrop must stay aligned with the textarea):
  * in the left gutter when the link starts its line, over a "- " / "* " bullet in front of it (the bullet is hidden),
  * or over two or more spaces before it. Anywhere else there's no free room, so no icon.
@@ -138,7 +144,8 @@ function LinkIcon({ href, spot }: { href: string; spot: "gutter" | "bullet" | "s
   );
 }
 
-function InlineLayer({ text }: { text: string }) {
+function InlineLayer({ text, base }: { text: string; base: number }) {
+  const { cols, caretLine } = useContext(LineCtx);
   const parts = text.split(/(`[^`\n]+`)/g);
   let seen = "";
   // the bullet "- " right before a link that shows its icon there: hidden (same width, just transparent)
@@ -175,15 +182,35 @@ function InlineLayer({ text }: { text: string }) {
             const isBullet = /^\s*[-*•]\s$/.test((before + t.value).slice((before + t.value).lastIndexOf("\n") + 1));
             return <span key={`${i}-${j}`}>{isBullet ? hideBullet(t.value, toks[j + 1]) ?? t.value : t.value}</span>;
           }
-          const spot = iconSpot(before);
+          let spot = iconSpot(before);
+          const at = before.length;
+          // A link that starts its line gets its icon inside the text column, pushing the line 2 characters right —
+          // only while the caret is elsewhere, and only when the line still fits on one row, so no wrapping (and
+          // no line below) moves. Longer lines keep the icon in the margin; the caret's line shows none.
+          let inline = false;
+          if (spot === "gutter") {
+            const end = text.indexOf("\n", at);
+            const len = (end < 0 ? text.length : end) - at;
+            if (caretLine === base + at) spot = null;
+            else if (cols > 0 && len + 2 < cols) inline = true;
+          }
           return (
-            <span
-              key={`${i}-${j}`}
-              data-href={t.href}
-              className={clsx("text-[#2563eb] underline decoration-[#2563eb]/40 underline-offset-[3px] dark:text-[#60a5fa] dark:decoration-[#60a5fa]/40", spot && "relative")}
-            >
-              {spot && <LinkIcon href={t.href} spot={spot} />}
-              {t.value}
+            <span key={`${i}-${j}`}>
+              {inline && (
+                // icon positioned absolutely so neither an image nor a letter tile sets the line's baseline
+                <span aria-hidden className="relative inline-block h-[1em] w-[2ch] align-[-0.12em]">
+                  <span className="absolute left-0 top-1/2 flex -translate-y-1/2">
+                    <Favicon url={t.href} size={13} />
+                  </span>
+                </span>
+              )}
+              <span
+                data-href={t.href}
+                className={clsx("text-[#2563eb] underline decoration-[#2563eb]/40 underline-offset-[3px] dark:text-[#60a5fa] dark:decoration-[#60a5fa]/40", spot && !inline && "relative")}
+              >
+                {spot && !inline && <LinkIcon href={t.href} spot={spot} />}
+                {t.value}
+              </span>
             </span>
           );
         });
@@ -285,7 +312,7 @@ function Pieces({ pieces, rawFence, theme }: { pieces: (Text | Code)[]; rawFence
         ) : p.kind === "auto" ? (
           <AutoLayer key={`a${p.key}`} p={p} theme={theme} />
         ) : (
-          <InlineLayer key={`t${p.start}`} text={p.text} />
+          <InlineLayer key={`t${p.start}`} text={p.text} base={p.start} />
         ),
       )}
     </>
@@ -329,6 +356,9 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
   const [hoverBlock, setHoverBlock] = useState<number | null>(null);
   const [activeBlock, setActiveBlock] = useState<number | null>(null);
   const [rawFence, setRawFence] = useState<number | null>(null);
+  const [caretLine, setCaretLine] = useState<number | null>(null);
+  const [cols, setCols] = useState(0);
+  const rulerRef = useRef<HTMLSpanElement>(null);
   const [menu, setMenu] = useState<{ key: number; kind: "lang" | "more" } | null>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const showTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -343,12 +373,14 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
       const el = taRef.current;
       if (!el) return;
       if (document.activeElement !== el) {
+        setCaretLine(null);
         setActiveBlock(null);
         setRawFence(null);
         setActiveColor(null);
         return;
       }
       const at = el.selectionStart;
+      setCaretLine(el.value.lastIndexOf("\n", at - 1) + 1);
       const col = piecesRef.current.find((x): x is Color => x.kind === "color" && at >= x.start && at <= x.end - (x.close.endsWith("\n") ? 1 : 0));
       setActiveColor(col ? col.key : null);
       // Keep the caret off the (invisible) marker lines: move it into the block, or past it when arrowing out.
@@ -391,6 +423,8 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
     const back = backRef.current;
     if (!wrap || !back) return;
     const W = wrap.getBoundingClientRect();
+    const ch = (rulerRef.current?.getBoundingClientRect().width ?? 0) / 10;
+    setCols(ch > 0 ? Math.floor(back.clientWidth / ch) : 0);
     const byKey = new Map(codePieces(piecesRef.current).map((x) => [String(x.key), x]));
     const colorByKey = new Map(piecesRef.current.filter((x): x is Color => x.kind === "color").map((x) => [String(x.key), x]));
     setColors(
@@ -656,16 +690,22 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
         className={clsx(TYPO, "pointer-events-none relative select-none text-fg", wholeCode && "-mx-4 rounded-[10px] px-4")}
         style={wholeCode ? { background: theme.bg } : undefined}
       >
+        {/* one character's width, to know how many fit on a line */}
+        <span ref={rulerRef} className="invisible absolute left-0 top-0">
+          0000000000
+        </span>
         {wholeCode ? (
           <CodeText code={value} lang="" fg={theme.fg} />
         ) : (
-          pieces.map((p) =>
-            p.kind === "color" ? (
-              <ColorLayer key={`c${p.key}`} p={p} dark={dark} rawFence={rawFence} theme={theme} />
-            ) : (
-              <Pieces key={`p${p.kind}${p.start}`} pieces={[p]} rawFence={rawFence} theme={theme} />
-            ),
-          )
+          <LineCtx.Provider value={{ cols, caretLine: readOnly ? null : caretLine }}>
+            {pieces.map((p) =>
+              p.kind === "color" ? (
+                <ColorLayer key={`c${p.key}`} p={p} dark={dark} rawFence={rawFence} theme={theme} />
+              ) : (
+                <Pieces key={`p${p.kind}${p.start}`} pieces={[p]} rawFence={rawFence} theme={theme} />
+              ),
+            )}
+          </LineCtx.Provider>
         )}
         {"​"}
       </div>
