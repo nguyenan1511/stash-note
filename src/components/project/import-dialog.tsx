@@ -36,7 +36,7 @@ export function ImportDialog({
         value={text}
         onChange={(e) => setText(e.target.value)}
         className="font-mono text-[13px]"
-        placeholder={"SHORTLINK\nGIT: https://sourceapp.example.com\nGIT ENV: https://sourceapp.example.com/deploy\nclientSecret: abc123…"}
+        placeholder={"LUMEN CRM\nGIT: https://git.example.com/lumen\nGIT ENV: https://git.example.com/lumen/deploy\nclientSecret: abc123…"}
       />
       {rows.length > 0 && (
         <div className="mt-4">

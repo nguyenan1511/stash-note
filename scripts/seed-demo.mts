@@ -21,15 +21,15 @@ const { vaultKey, encVaultKey } = await C.createVaultKey(masterKey);
 await call("/api/auth/register", "POST", { username, authHash, kdfSalt: salt, kdfIterations: C.KDF_ITERATIONS, encVaultKey });
 
 const projects = [
-  { name: "Shortlink", icon: "🔗", color: "sky", description: "Short-link manager web app", items: [
-    { type: "link", section: "Repos", label: "Git", content: "https://git.example.com/web/shortlink" },
-    { type: "link", section: "Repos", label: "Git env", content: "https://git.example.com/web/web-deploy/shortlinkmanager-deploy" },
-    { type: "text", section: "Environments", label: "Dev server", content: "10.0.0.37  dev-shortlink.example.com" },
+  { name: "Lumen CRM", icon: "👥", color: "sky", description: "Customer portal & sales pipeline", items: [
+    { type: "link", section: "Repos", label: "Git", content: "https://git.example.com/web/lumen-crm" },
+    { type: "link", section: "Repos", label: "Git env", content: "https://git.example.com/web/deploy/lumen-crm-deploy" },
+    { type: "text", section: "Environments", label: "Dev server", content: "10.0.0.37  dev.lumen.example.com" },
     { type: "link", section: "Environments", label: "SSO redirect", content: "http://localhost:2288/login" },
-    { type: "text", section: "Docs", label: "Drive folder", content: "1w2OwW8rHJITtun1M9o19iK5TqlB" },
-  ], secrets: [{ title: "SSO key (dev)", username: "shortlink-web", password: C.generatePassword(32), url: "", notes: "Redirect: http://localhost:2288/login" }] },
-  { name: "PAMS", icon: "🛠️", color: "emerald", description: "Privileged access management", items: [
-    { type: "link", section: "", label: "Docs", content: "https://wiki.example.com/en/service-desk/pams-docs" },
+    { type: "text", section: "Docs", label: "Drive folder", content: "drive.example.com/folders/lumen-docs" },
+  ], secrets: [{ title: "SSO key (dev)", username: "lumen-web", password: C.generatePassword(32), url: "", notes: "Redirect: http://localhost:2288/login" }] },
+  { name: "Orbit Admin", icon: "🛠️", color: "emerald", description: "Internal admin tools", items: [
+    { type: "link", section: "", label: "Docs", content: "https://wiki.example.com/en/service-desk/orbit-docs" },
   ], secrets: [] },
   { name: "Lending", icon: "🏦", color: "violet", description: "Lending flow & excel actions", items: [
     { type: "link", section: "Design", label: "Flow Figma", content: "https://www.figma.com/board/AbCdEf/Lending?node-id=0-1" },

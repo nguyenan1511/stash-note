@@ -271,7 +271,7 @@ export function SecretDialog({
           {kind === "login" ? (
             <>
               <Field label="Name">
-                <Input value={form.title} onChange={set("title")} placeholder="e.g. Gmail, AWS console, Shortlink SSO" />
+                <Input value={form.title} onChange={set("title")} placeholder="e.g. Gmail, AWS console, Lumen SSO" />
               </Field>
               <Field label="Username or email">
                 <Input

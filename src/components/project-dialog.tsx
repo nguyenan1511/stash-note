@@ -96,7 +96,7 @@ export function ProjectDialog({ open, onClose, project }: { open: boolean; onClo
     <Modal open={open} onClose={onClose} title={project ? "Edit project" : "New project"}>
       <form onSubmit={submit} className="space-y-4">
         <Field label="Name">
-          <Input autoFocus required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Shortlink" />
+          <Input autoFocus required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Lumen CRM" />
         </Field>
         <Field label="Description (optional)">
           <Textarea rows={2} maxLength={500} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="What is this project about?" />

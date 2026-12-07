@@ -14,7 +14,7 @@ const valid = (u: string, p: string) => u.length > 0 && u.length <= 120 && !/\s/
 
 /**
  * @param strict  Only accept unambiguous shapes (an email + password, or labelled user/pass). Used where free notes
- *                like "GIT: sourceapp.sysone.vn" must not be mistaken for credentials.
+ *                like "GIT: git.example.com" must not be mistaken for credentials.
  */
 export function parseCredential(input: string, strict = false): Credential | null {
   let t = input.trim();

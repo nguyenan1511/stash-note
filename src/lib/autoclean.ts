@@ -39,7 +39,7 @@ const FENCE = /```[\w+#.-]*[^\S\n]*\n[\s\S]*?```/g;
 
 type Row = { label: string; content: string; section: string; secret: boolean };
 
-/** "SSO KEY:", "PAMS", "Flow Figma:" — a short line with no value. */
+/** "SSO KEY:", "DOCS", "Flow Figma:" — a short line with no value. */
 const isHeading = (l: string) => l.length <= 40 && !URL_RE.test(l) && !BARE_HOST.test(l) && (/^[^:]+:$/.test(l) || /^[A-Z0-9][A-Z0-9 _&\-/]{1,40}$/.test(l));
 
 export function autoClean(content: string, sourceTitle = ""): CleanGroup[] {
@@ -84,7 +84,7 @@ export function autoClean(content: string, sourceTitle = ""): CleanGroup[] {
     } else textParas.push(p);
   }
 
-  // 3) the remaining text, paragraph by paragraph. A heading ("SSO KEY:", "PAMS") only applies to the paragraph
+  // 3) the remaining text, paragraph by paragraph. A heading ("SSO KEY:", "DOCS") only applies to the paragraph
   //    right after it — it ends at the next blank line, so it never leaks into unrelated lines further down.
   const rows: Row[] = [];
   let pending = "";

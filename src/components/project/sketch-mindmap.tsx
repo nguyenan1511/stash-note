@@ -27,7 +27,7 @@ const RULES: [RegExp, LucideIcon][] = [
   [/docs\.google\.com\/presentation|\bslides?\b|\.pptx?\b/, Presentation],
   [/docs\.google\.com\/document|\.docx?\b/, FileText],
   [/drive\.google|dropbox|onedrive|\bdrive\b/, HardDrive],
-  [/github|gitlab|bitbucket|sourceapp|\bgit\b|\.git\b|\brepos?\b|merge request|pull request/, GitBranch],
+  [/github|gitlab|bitbucket|\bgit\b|\.git\b|\brepos?\b|merge request|pull request/, GitBranch],
   [/docker|container|registry/, Container],
   [/k8s|kubernetes|kubectl|helm|rancher|argocd/, Boxes],
   [/postgres|mysql|mongo|redis|sqlserver|oracle|database|\bdb\b/, Database],

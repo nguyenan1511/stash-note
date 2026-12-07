@@ -44,7 +44,7 @@ export function parseEntry(raw: string): Parsed {
 }
 
 /**
- * Bulk import a Notion-style dump. Lines like "SHORTLINK" or "PAMS:" (no value) become section headers.
+ * Bulk import a Notion-style dump. Lines like "LUMEN CRM" or "DOCS:" (no value) become section headers.
  * "Label:" followed by a value on the next line is joined.
  */
 export function parseBulk(text: string) {
