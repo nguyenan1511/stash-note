@@ -10,7 +10,8 @@ import {
   PRIORITY_META, STATUS_META, TASK_PRIORITY, TASK_STATUS, dueLabel, nextStatus, parseQuickTask, type Task, type TaskPriority, type TaskStatus,
 } from "@/lib/tasks";
 
-type Filters = { priority: TaskPriority[]; tag: string | null };
+type Filters = { priority: TaskPriority[]; tag: string | null; project: string | null };
+const NO_FILTERS: Filters = { priority: [], tag: null, project: null };
 type Quick = ReturnType<typeof parseQuickTask>;
 
 const COLUMN_TINT: Record<TaskStatus, string> = {
@@ -43,7 +44,7 @@ export function TaskKanban({
 }) {
   const [q, setQ] = useState("");
   const [menu, setMenu] = useState(false);
-  const [filters, setFilters] = useState<Filters>({ priority: [], tag: null });
+  const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [drag, setDragState] = useState<string | null>(null);
   const dragRef = useRef<string | null>(null);
   const [drop, setDrop] = useState<{ status: TaskStatus; index: number } | null>(null);
@@ -54,7 +55,15 @@ export function TaskKanban({
   };
 
   const allTags = useMemo(() => [...new Set(tasks.flatMap((t) => t.tags))].sort(), [tasks]);
-  const filtering = filters.priority.length > 0 || !!filters.tag;
+  // The cross-project Tasks page can narrow the board to one project (the ones that have open tasks, A→Z).
+  const projects = useMemo(() => {
+    if (!showProject) return [];
+    const byId = new Map<string, NonNullable<Task["project"]>>();
+    for (const t of tasks) if (t.project && !byId.has(t.project.id)) byId.set(t.project.id, t.project);
+    return [...byId.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [tasks, showProject]);
+  const filterProject = projects.find((p) => p.id === filters.project) ?? null;
+  const filtering = filters.priority.length > 0 || !!filters.tag || !!filterProject;
 
   const columns = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -62,7 +71,8 @@ export function TaskKanban({
       (t) =>
         (!s || t.title.toLowerCase().includes(s) || t.tags.some((g) => g.includes(s)) || t.notes.toLowerCase().includes(s) || t.project?.name.toLowerCase().includes(s)) &&
         (!filters.priority.length || filters.priority.includes(t.priority)) &&
-        (!filters.tag || t.tags.includes(filters.tag)),
+        (!filters.tag || t.tags.includes(filters.tag)) &&
+        (!filters.project || t.projectId === filters.project),
     );
     return TASK_STATUS.map((status) => ({
       status,
@@ -131,7 +141,21 @@ export function TaskKanban({
             <ListFilter size={16} /> <span className="hidden sm:inline">Filter</span>
           </button>
           <Popover open={menu} onClose={() => setMenu(false)} className="left-0 top-10 w-56">
-            <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold text-faint">Priority</div>
+            {projects.length > 1 && (
+              <>
+                <div className="px-2.5 pb-1 pt-1.5 text-[11px] font-semibold text-faint">Project</div>
+                <div className="scroll-thin max-h-44 overflow-y-auto">
+                  {projects.map((p) => (
+                    <MenuItem key={p.id} checked={filters.project === p.id} onClick={() => setFilters((f) => ({ ...f, project: f.project === p.id ? null : p.id }))}>
+                      <span className="flex min-w-0 items-center gap-2">
+                        <ProjectIcon value={p.icon} color={p.color} size={14} /> <span className="truncate">{p.name}</span>
+                      </span>
+                    </MenuItem>
+                  ))}
+                </div>
+              </>
+            )}
+            <div className={clsx("px-2.5 pb-1 text-[11px] font-semibold text-faint", projects.length > 1 ? "pt-2" : "pt-1.5")}>Priority</div>
             {TASK_PRIORITY.slice().reverse().map((p) => (
               <MenuItem
                 key={p}
@@ -158,7 +182,7 @@ export function TaskKanban({
             {filtering && (
               <>
                 <div className="my-1 h-px bg-line" />
-                <MenuItem onClick={() => setFilters({ priority: [], tag: null })}>
+                <MenuItem onClick={() => setFilters(NO_FILTERS)}>
                   <span className="text-muted">Clear filters</span>
                 </MenuItem>
               </>
@@ -167,13 +191,18 @@ export function TaskKanban({
         </div>
         {filtering && (
           <span className="flex min-w-0 flex-wrap items-center gap-1">
+            {filterProject && (
+              <span className="flex h-6 max-w-[180px] items-center gap-1.5 rounded-full bg-fg/[0.06] px-2 text-[12px]">
+                <ProjectIcon value={filterProject.icon} color={filterProject.color} size={12} /> <span className="truncate">{filterProject.name}</span>
+              </span>
+            )}
             {filters.priority.map((p) => (
               <span key={p} className="flex h-6 items-center gap-1 rounded-full bg-fg/[0.06] px-2 text-[12px]">
                 <PriorityDot p={p} /> {PRIORITY_META[p].label}
               </span>
             ))}
             {filters.tag && <TagPill tag={filters.tag} size="sm" />}
-            <button type="button" aria-label="Clear filters" onClick={() => setFilters({ priority: [], tag: null })} className="grid h-6 w-6 place-items-center rounded-full text-faint hover:bg-fg/[0.06] hover:text-fg">
+            <button type="button" aria-label="Clear filters" onClick={() => setFilters(NO_FILTERS)} className="grid h-6 w-6 place-items-center rounded-full text-faint hover:bg-fg/[0.06] hover:text-fg">
               <X size={13} />
             </button>
           </span>
