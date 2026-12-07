@@ -22,7 +22,7 @@ import { buildNotes, noteTitle, type GroupBy, type NoteRef } from "@/components/
 import { api, type Item, type Project, type Secret, type VaultEntry } from "@/lib/api";
 import { encryptJson } from "@/lib/crypto";
 import { shrinkImage } from "@/lib/image";
-import { ProjectIcon } from "@/components/project-icon";
+import { ProjectIcon, projectTile } from "@/components/project-icon";
 import { SharePeopleDialog } from "@/components/notes/share-dialog";
 import { TaskBoard } from "@/components/tasks/task-board";
 import { TaskImportDialog } from "@/components/tasks/task-import";
@@ -344,8 +344,8 @@ function Workspace() {
 
       {/* One-row header: project · type tabs · Add / Sketch / more. Everything else is note space. */}
       <header className="glass relative z-20 flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 rounded-[14px] px-2 py-1.5 md:flex-nowrap">
-        <div className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-fg/[0.05]">
-          <ProjectIcon value={project.icon} size={17} />
+        <div className={clsx("grid h-8 w-8 shrink-0 place-items-center rounded-[9px]", projectTile(project.color))}>
+          <ProjectIcon value={project.icon} color={project.color} size={17} />
         </div>
         <div className="min-w-0 max-w-[260px] flex-1 md:flex-none">
           <h1 className="truncate text-[15px] font-semibold leading-tight tracking-[-0.01em]">{project.name}</h1>

@@ -16,6 +16,7 @@ export const POST = handler(async (req: Request) => {
   const u = await requireUser();
   const data = await parse(req, projectSealed);
   await checkLogo(u.id, data.icon);
-  const project = await db.project.create({ data: { ...data, userId: u.id } });
+  // no colour given → "default" (no tint), not the column's old "indigo" default
+  const project = await db.project.create({ data: { ...data, color: data.color ?? "default", userId: u.id } });
   return json(project, 201);
 });

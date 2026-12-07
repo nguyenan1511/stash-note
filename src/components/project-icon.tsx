@@ -2,7 +2,9 @@ import {
   BookOpen, Briefcase, Camera, ChartColumn, Cloud, Code2, CreditCard, Database, Folder, Gamepad2, Globe, Heart, Landmark, Link2, Lock,
   Notebook, Package, Palette, Puzzle, Rocket, Server, Shield, ShoppingCart, Smartphone, FlaskConical, Users, Wrench, Zap, type LucideIcon,
 } from "lucide-react";
+import clsx from "clsx";
 import { FileImg } from "./file-img";
+import { PROJECT_COLOR_CLASSES } from "./ui/primitives";
 
 /** Project icons are SVG (lucide) keys. Older projects stored emoji — those are mapped to the closest icon. */
 export const PROJECT_ICONS: Record<string, LucideIcon> = {
@@ -25,7 +27,25 @@ export const iconKey = (value?: string | null) => (value && PROJECT_ICONS[value]
 export const LOGO_PREFIX = "img:";
 export const logoId = (value?: string | null) => (value?.startsWith(LOGO_PREFIX) ? value.slice(LOGO_PREFIX.length) : null);
 
-export function ProjectIcon({ value, size = 16, strokeWidth = 1.8, className, style }: { value?: string | null; size?: number; strokeWidth?: number; className?: string; style?: React.CSSProperties }) {
+/** The soft tile behind a project's icon, tinted with the project's colour (neutral when it has none). */
+export const projectTile = (color?: string | null) => PROJECT_COLOR_CLASSES[color ?? ""]?.soft ?? "bg-fg/[0.05]";
+
+/** `color`: the project's colour (Edit project → Color) tints the icon; uploaded logos keep their own colours. */
+export function ProjectIcon({
+  value,
+  size = 16,
+  strokeWidth = 1.8,
+  className,
+  style,
+  color,
+}: {
+  value?: string | null;
+  size?: number;
+  strokeWidth?: number;
+  className?: string;
+  style?: React.CSSProperties;
+  color?: string | null;
+}) {
   const logo = logoId(value);
   if (logo)
     return (
@@ -42,5 +62,5 @@ export function ProjectIcon({ value, size = 16, strokeWidth = 1.8, className, st
       />
     );
   const Icon = PROJECT_ICONS[iconKey(value)];
-  return <Icon size={size} strokeWidth={strokeWidth} className={className} style={style} aria-hidden />;
+  return <Icon size={size} strokeWidth={strokeWidth} className={clsx(className, PROJECT_COLOR_CLASSES[color ?? ""]?.text)} style={style} aria-hidden />;
 }

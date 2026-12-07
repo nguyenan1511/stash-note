@@ -6,7 +6,8 @@ import useSWR from "swr";
 import { FolderKanban, FolderPlus, KeyRound, Layers, Pin, Plus } from "lucide-react";
 import { Button, Empty } from "@/components/ui/primitives";
 import { ProjectDialog } from "@/components/project-dialog";
-import { ProjectIcon } from "@/components/project-icon";
+import { ProjectIcon, projectTile } from "@/components/project-icon";
+import clsx from "clsx";
 import { FrameSearch, PageFrame } from "@/components/page-frame";
 import type { Project } from "@/lib/api";
 
@@ -68,8 +69,8 @@ export default function ProjectsPage() {
               className="press group flex flex-col rounded-[14px] border border-line bg-panel p-4 transition hover:-translate-y-0.5 hover:border-fg/20 hover:shadow-[0_8px_24px_-14px_rgba(0,0,0,0.35)]"
             >
               <div className="flex items-center gap-3">
-                <div className="grid h-10 w-10 shrink-0 place-items-center rounded-[11px] bg-fg/[0.05]">
-                  <ProjectIcon value={p.icon} size={19} />
+                <div className={clsx("grid h-10 w-10 shrink-0 place-items-center rounded-[11px]", projectTile(p.color))}>
+                  <ProjectIcon value={p.icon} color={p.color} size={19} />
                 </div>
                 <div className="min-w-0 flex-1">
                   <h2 className="flex items-center gap-1.5 truncate text-[15.5px] font-semibold tracking-[-0.01em]">

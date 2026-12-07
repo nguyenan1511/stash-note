@@ -35,7 +35,7 @@ export function ProjectDialog({ open, onClose, project }: { open: boolean; onClo
     setName(project?.name ?? "");
     setDescription(project?.description ?? "");
     setIcon(project ? (logoId(project.icon) ? project.icon : iconKey(project.icon)) : ICONS[Math.floor(Math.random() * 6)]);
-    setColor(project?.color ?? PROJECT_COLORS[Math.floor(Math.random() * 9)]);
+    setColor(project?.color ?? "default");
     setLogo(null);
     setDropSaved(false);
   }, [open, project]);
@@ -170,15 +170,32 @@ export function ProjectDialog({ open, onClose, project }: { open: boolean; onClo
         </Field>
         <Field label="Color">
           <div className="flex flex-wrap gap-2">
-            {PROJECT_COLORS.map((c) => (
-              <button
-                type="button"
-                key={c}
-                onClick={() => setColor(c)}
-                aria-label={c}
-                className={clsx("h-7 w-7 rounded-full transition", PROJECT_COLOR_CLASSES[c].dot, color === c ? "ring-2 ring-fg ring-offset-2 ring-offset-panel" : "opacity-70 hover:opacity-100")}
-              />
-            ))}
+            {PROJECT_COLORS.map((c) =>
+              c === "default" ? (
+                <button
+                  type="button"
+                  key={c}
+                  onClick={() => setColor(c)}
+                  aria-label="Default (no colour)"
+                  title="Default — no colour"
+                  className={clsx(
+                    "flex h-7 items-center gap-1.5 rounded-full border border-line px-2.5 text-[12px] font-medium text-muted transition hover:text-fg",
+                    color === c ? "text-fg ring-2 ring-fg ring-offset-2 ring-offset-panel" : "opacity-80 hover:opacity-100",
+                  )}
+                >
+                  <span className="h-3 w-3 rounded-full border border-fg/40" /> Default
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  key={c}
+                  onClick={() => setColor(c)}
+                  aria-label={c}
+                  title={c}
+                  className={clsx("h-7 w-7 rounded-full transition", PROJECT_COLOR_CLASSES[c].dot, color === c ? "ring-2 ring-fg ring-offset-2 ring-offset-panel" : "opacity-70 hover:opacity-100")}
+                />
+              ),
+            )}
           </div>
         </Field>
         <div className="flex justify-end gap-2 pt-2">

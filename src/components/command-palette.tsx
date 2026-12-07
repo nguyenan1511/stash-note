@@ -89,7 +89,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
         });
     const projects = debounced ? data?.projects ?? [] : (all ?? []).slice(0, 6);
     projects.forEach((p) =>
-      out.push({ key: "p" + p.id, icon: <ProjectIcon value={p.icon} size={16} className="text-muted" />, title: p.name, sub: "Project", go: () => router.push(`/projects/${p.id}`) }),
+      out.push({ key: "p" + p.id, icon: <ProjectIcon value={p.icon} color={p.color} size={16} className="text-muted" />, title: p.name, sub: "Project", go: () => router.push(`/projects/${p.id}`) }),
     );
     if (debounced)
       (data?.items ?? []).forEach((i) => {

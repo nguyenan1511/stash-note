@@ -8,7 +8,7 @@ materials on top. Where this section conflicts with the base spec, **this sectio
 ### 1. Monochrome canvas (replaces Apple's photography & Action Blue)
 Background is only **white `#ffffff` (light) / black `#000000` (dark)** — no gradients, no colour accents.
 - Accent = ink: `#0a0a0a` light / `#fafafa` dark, with `--on-accent` for text on it (primary buttons, active tab,
-  menu hover). Only `--danger` keeps a colour. Project colours are not shown in the chrome.
+  menu hover). Only `--danger` keeps a colour, plus each project's own colour: it tints only that project's icon (and the soft tile behind it) — sidebar, project cards, project header, ⌘K, shortcuts, task chips; the chrome itself stays monochrome.
 
 ### 2. Minimal glass (frosted, neutral)
 | Token | Light | Dark |

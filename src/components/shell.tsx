@@ -318,7 +318,7 @@ function Sidebar({ username, rail, onSearch, onNewProject }: { username: string;
                 active ? "bg-accent-soft font-semibold text-fg" : "text-muted hover:bg-fg/[0.05] hover:text-fg",
               )}
             >
-              <ProjectIcon value={p.icon} size={15} className="shrink-0" />
+              <ProjectIcon value={p.icon} color={p.color} size={15} className="shrink-0" />
               <span className={clsx("truncate", r("rail:hidden"))}>{p.name}</span>
               {p.pinned && <Pin size={11} className={clsx("shrink-0 text-faint", r("rail:hidden"))} />}
               <span className={clsx("ml-auto shrink-0 text-[12px] font-normal tabular-nums text-faint", r("rail:hidden"))}>{count}</span>

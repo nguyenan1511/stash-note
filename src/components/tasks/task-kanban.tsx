@@ -444,7 +444,7 @@ function CardImpl({
           ))}
           {showProject && t.project && (
             <span className="flex min-w-0 items-center gap-1 text-faint">
-              <ProjectIcon value={t.project.icon} size={11} /> <span className="truncate">{t.project.name}</span>
+              <ProjectIcon value={t.project.icon} color={t.project.color} size={11} /> <span className="truncate">{t.project.name}</span>
             </span>
           )}
         </div>

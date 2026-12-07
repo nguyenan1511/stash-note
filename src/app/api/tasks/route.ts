@@ -7,7 +7,7 @@ export const GET = handler(async () => {
   const u = await requireUser();
   const tasks = await db.task.findMany({
     where: { userId: u.id, OR: [{ status: { not: "done" } }, { completedAt: { gte: new Date(Date.now() - 14 * 86_400_000) } }] },
-    include: { ...taskInclude(), project: { select: { id: true, name: true, icon: true } } },
+    include: { ...taskInclude(), project: { select: { id: true, name: true, icon: true, color: true } } },
     orderBy: taskOrder,
   });
   return json(tasks.map((t) => serializeTask(t)));

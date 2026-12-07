@@ -40,7 +40,7 @@ export type Task = {
   createdAt: string;
   updatedAt: string;
   resources: TaskResource[];
-  project?: { id: string; name: string; icon: string };
+  project?: { id: string; name: string; icon: string; color?: string };
 };
 
 // ---------- validation ----------

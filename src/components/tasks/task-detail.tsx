@@ -118,7 +118,7 @@ function Editor({
         )}
         {task.project ? (
           <Link href={`/projects/${task.project.id}?tab=tasks&t=${task.id}`} className="flex min-w-0 items-center gap-1.5 rounded-[7px] px-2 py-1 text-[12.5px] text-muted hover:bg-fg/[0.06] hover:text-fg max-md:hidden">
-            <ProjectIcon value={task.project.icon} size={13} /> <span className="truncate">{task.project.name}</span>
+            <ProjectIcon value={task.project.icon} color={task.project.color} size={13} /> <span className="truncate">{task.project.name}</span>
           </Link>
         ) : (
           <span className="flex items-center gap-1.5 px-2 text-[12.5px] text-faint max-md:hidden">

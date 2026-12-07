@@ -123,7 +123,7 @@ function TargetLine({ s, projects }: { s: Shortcut; projects?: Project[] }) {
   if (t.type === "project") {
     const p = projects?.find((x) => x.id === t.projectId);
     missing = !!projects && !p;
-    icon = p ? <ProjectIcon value={p.icon} size={15} /> : <FolderKanban size={15} />;
+    icon = p ? <ProjectIcon value={p.icon} color={p.color} size={15} /> : <FolderKanban size={15} />;
     text = (
       <>
         {p?.name ?? (missing ? "Deleted project" : "Project")}

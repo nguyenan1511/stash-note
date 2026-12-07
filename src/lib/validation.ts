@@ -11,7 +11,8 @@ export const usernameSchema = z
 export const emailSchema = z.string().trim().toLowerCase().email("Invalid email").max(254);
 
 export const ITEM_TYPES = ["link", "text", "image", "code"] as const;
-export const PROJECT_COLORS = ["indigo", "violet", "pink", "rose", "orange", "amber", "emerald", "teal", "sky", "slate"] as const;
+// "default": no colour — the icon stays black / white like the rest of the app
+export const PROJECT_COLORS = ["default", "indigo", "violet", "pink", "rose", "orange", "amber", "emerald", "teal", "sky", "slate"] as const;
 
 export const projectInput = z.object({
   name: z.string().trim().min(1, "Name is required").max(80),
