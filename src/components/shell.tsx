@@ -20,6 +20,7 @@ import { UnlockScreen } from "./unlock-screen";
 import { CommandPalette } from "./command-palette";
 import { ProjectDialog } from "./project-dialog";
 import { ProjectIcon } from "./project-icon";
+import { usePageTitle } from "./page-title";
 
 export function Shell({ username, children }: { username: string; children: React.ReactNode }) {
   const pathname = usePathname();
@@ -29,6 +30,7 @@ export function Shell({ username, children }: { username: string; children: Reac
 
   useEffect(() => setDrawer(false), [pathname]);
   useJumpShortcuts();
+  usePageTitle();
   // End-to-end encryption: pick up this device's keys for the signed-in user; without them, ask for the password.
   const { data: me } = useSWR<Me>("/api/me", { refreshInterval: 0 });
   const keys = useContentKey();
