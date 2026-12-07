@@ -1,17 +1,13 @@
 import { db } from "@/lib/server/db";
 import { handler, json, requireUser } from "@/lib/server/http";
 
-/** Task lists other people shared with me. */
+/** Task lists other people shared with me — each an encrypted copy (see /api/shared). */
 export const GET = handler(async () => {
   const u = await requireUser();
   const shares = await db.taskListShare.findMany({
-    where: { userId: u.id },
+    where: { userId: u.id, NOT: { data: "" } },
     orderBy: { createdAt: "desc" },
-    select: {
-      createdAt: true,
-      owner: { select: { username: true } },
-      project: { select: { id: true, name: true, icon: true, _count: { select: { tasks: { where: { status: { not: "done" } } } } } } },
-    },
+    select: { createdAt: true, data: true, wrapped: true, projectId: true, owner: { select: { username: true } } },
   });
-  return json(shares.map((s) => ({ projectId: s.project.id, name: s.project.name, icon: s.project.icon, owner: s.owner.username, open: s.project._count.tasks, sharedAt: s.createdAt })));
+  return json(shares.map((s) => ({ projectId: s.projectId, owner: s.owner.username, sharedAt: s.createdAt, $share: { data: s.data, wrapped: s.wrapped } })));
 });

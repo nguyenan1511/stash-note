@@ -1,6 +1,6 @@
 import { db } from "@/lib/server/db";
 import { handler, HttpError, json, parse, requireUser } from "@/lib/server/http";
-import { commandPatch } from "@/lib/commands";
+import { commandSealedPatch } from "@/lib/server/sealed";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -12,7 +12,7 @@ export const PATCH = handler(async (req: Request, { params }: Ctx) => {
   const u = await requireUser();
   const { id } = await params;
   await own(u.id, id);
-  const { copied, ...data } = await parse(req, commandPatch);
+  const { copied, ...data } = await parse(req, commandSealedPatch);
   return json(await db.command.update({ where: { id }, data: { ...data, ...(copied ? { copiedAt: new Date() } : {}) } }));
 });
 

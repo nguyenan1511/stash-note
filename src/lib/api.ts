@@ -5,12 +5,27 @@ export class ApiError extends Error {
   }
 }
 
-export async function api<T = unknown>(url: string, init?: RequestInit & { json?: unknown }): Promise<T> {
-  const { json, ...rest } = init ?? {};
+// End-to-end encryption happens here, for every request (lib/e2e.ts): private fields are encrypted before they are
+// sent, and everything encrypted in a response is decrypted before it reaches the UI. Pass `raw: true` to skip
+// decrypting (the "What the server sees" view).
+const PLAIN_ROUTES = /^\/api\/(auth|me|vault)(\/|$)/;
+
+export async function api<T = unknown>(url: string, init?: RequestInit & { json?: unknown; raw?: boolean }): Promise<T> {
+  const { json, raw, ...rest } = init ?? {};
+  const method = (rest.method ?? "GET").toUpperCase();
+  const e2e = typeof window !== "undefined" && url.startsWith("/api/") && !PLAIN_ROUTES.test(url) ? await import("./e2e") : null;
+  let body: BodyInit | null | undefined = rest.body;
+  let fileKey = "";
+  if (json !== undefined) body = JSON.stringify(e2e ? await e2e.sealRequest(method, url, json) : json);
+  else if (e2e && method === "POST" && url === "/api/files" && body instanceof FormData) {
+    const sealed = await e2e.sealUpload(body);
+    body = sealed.form;
+    fileKey = sealed.rawKey;
+  }
   const res = await fetch(url, {
     ...rest,
     headers: json !== undefined ? { "Content-Type": "application/json", ...rest.headers } : rest.headers,
-    body: json !== undefined ? JSON.stringify(json) : rest.body,
+    body,
     credentials: "same-origin",
   });
   const data = await res.json().catch(() => ({}));
@@ -20,7 +35,12 @@ export async function api<T = unknown>(url: string, init?: RequestInit & { json?
     }
     throw new ApiError(res.status, (data as { error?: string }).error ?? "Request failed");
   }
-  return data as T;
+  if (!e2e) return data as T;
+  if (fileKey && typeof (data as { id?: unknown }).id === "string") e2e.rememberFileKey((data as { id: string }).id, fileKey);
+  if (method !== "GET") void import("./share-sync").then((s) => s.afterWrite(method, url, data)).catch(() => {});
+  if (raw) return data as T;
+  const out = await e2e.openDeep(data);
+  return (url === "/api/commands" && Array.isArray(out) ? e2e.byName(out) : out) as T;
 }
 
 export const fetcher = <T,>(url: string) => api<T>(url);
@@ -73,6 +93,11 @@ export type Me = {
   kdfSalt: string;
   kdfIterations: number;
   encVaultKey: string;
+  /** wrapped content key; null for accounts made before end-to-end encryption until their next sign-in */
+  encContentKey: string | null;
+  /** ECDH key pair for shares: the public half in the clear, the private half wrapped with masterKey */
+  publicKey: string | null;
+  encPrivateKey: string | null;
   shortcuts: Shortcut[];
 };
 

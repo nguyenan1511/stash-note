@@ -29,12 +29,16 @@ type Drawing = { data: string; preview: string; updatedAt: string } | null;
 
 /** "Sketch" section of the task panel: thumbnail (or an empty state) that opens the Excalidraw editor. */
 export function SketchSection({ task, readOnly }: { task: Task; readOnly?: boolean }) {
-  const key = task.drawingAt ? `/api/tasks/${task.id}/drawing` : null;
-  const { data: drawing, isLoading } = useSWR<Drawing>(key, { refreshInterval: 0, revalidateOnFocus: false });
+  // a shared copy carries the preview itself (the owner's drawing endpoint is owner-only)
+  const inline = (task as Task & { drawing?: Drawing }).drawing;
+  const key = task.drawingAt && !inline ? `/api/tasks/${task.id}/drawing` : null;
+  const { data: fetched, isLoading } = useSWR<Drawing>(key, { refreshInterval: 0, revalidateOnFocus: false });
+  const drawing = inline ?? fetched;
   const [open, setOpen] = useState(false);
   // never open the editor before an existing sketch has loaded — its first autosave would overwrite it
   const ready = !task.drawingAt || drawing !== undefined;
-  const openEditor = () => ready && setOpen(true);
+  // a shared copy has only the preview, nothing to open
+  const openEditor = () => ready && !(inline && !inline.data) && setOpen(true);
 
   if (readOnly && !task.drawingAt) return null;
   const preview = drawing?.preview;

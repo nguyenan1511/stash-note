@@ -73,6 +73,12 @@ export async function rewrapVaultKey(oldMaster: CryptoKey, newMaster: CryptoKey,
   return sealed;
 }
 
+/** Raw bytes in and out of the "iv.ct" format (used for wrapped keys). */
+export const sealBytes = (key: CryptoKey, plain: Uint8Array) => seal(key, plain);
+export const openBytes = (key: CryptoKey, sealed: string) => open(key, sealed);
+export const encryptText = (key: CryptoKey, value: string) => seal(key, enc.encode(value));
+export const decryptText = async (key: CryptoKey, sealed: string) => dec.decode(await open(key, sealed));
+
 export const encryptJson = (key: CryptoKey, value: unknown) => seal(key, enc.encode(JSON.stringify(value)));
 export const decryptJson = async <T>(key: CryptoKey, sealed: string) => JSON.parse(dec.decode(await open(key, sealed))) as T;
 

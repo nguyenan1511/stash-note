@@ -17,6 +17,7 @@ import {
   type CommandInput,
   type CommandKind,
   type ImportCounts,
+  importBody,
 } from "@/lib/commands";
 
 export const COMMANDS_KEY = "/api/commands";
@@ -253,7 +254,7 @@ export function PasteDialog({ open, onClose }: { open: boolean; onClose: () => v
   const save = async () => {
     setBusy(true);
     try {
-      const r = await api<ImportCounts>("/api/commands/import", { method: "POST", json: { rows: kept.map((p) => p.row) } });
+      const r = await api<ImportCounts>("/api/commands/import", { method: "POST", json: importBody(kept, existing ?? []) });
       await mutate(COMMANDS_KEY);
       toast([r.created && `${r.created} added`, r.updated && `${r.updated} updated`].filter(Boolean).join(" · ") || "Nothing new");
       onClose();
@@ -354,7 +355,7 @@ export function QuickAddCommand({ onPasteList }: { onPasteList: () => void }) {
     if (!toSave.length || busy) return;
     setBusy(true);
     try {
-      await api<ImportCounts>("/api/commands/import", { method: "POST", json: { rows: plan.map((p) => p.row) } });
+      await api<ImportCounts>("/api/commands/import", { method: "POST", json: importBody(plan, existing ?? []) });
       await mutate(COMMANDS_KEY);
       const one = toSave.length === 1 ? toSave[0] : null;
       toast(one ? `${one.action === "update" ? "Updated" : "Saved"} · ${one.row.name}` : `Saved ${toSave.length} commands`);

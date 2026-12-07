@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import useSWR, { mutate } from "swr";
-import { KeyRound, Settings, ShieldCheck, Smartphone, UserRound } from "lucide-react";
+import { KeyRound, Link2, Settings, ShieldCheck, Smartphone, UserRound } from "lucide-react";
 import { PageFrame } from "@/components/page-frame";
 import { ShortcutSettings } from "@/components/shortcut-settings";
 import { Button, Field, Input } from "@/components/ui/primitives";
@@ -10,6 +10,9 @@ import { useToast } from "@/components/ui/toast";
 import { useVault } from "@/components/vault-context";
 import { api, type Me } from "@/lib/api";
 import { deriveKeys, KDF_ITERATIONS, randomSalt, rewrapVaultKey } from "@/lib/crypto";
+import { rewrapAccountKeys } from "@/lib/content-key";
+import { setPreviews, usePreviews } from "@/lib/privacy";
+import { ServerView } from "@/components/server-view";
 
 export default function SettingsPage() {
   const { data: me } = useSWR<Me>("/api/me", { refreshInterval: 0 });
@@ -49,14 +52,17 @@ export default function SettingsPage() {
       const salt = randomSalt();
       const fresh = await deriveKeys(pw.next, salt, KDF_ITERATIONS);
       let encVaultKey: string;
+      let keys: { encContentKey?: string; encPrivateKey?: string };
       try {
         encVaultKey = await rewrapVaultKey(old.masterKey, fresh.masterKey, me.encVaultKey);
+        // the encryption keys are wrapped with the password too: re-wrap them, or everything would be lost
+        keys = await rewrapAccountKeys(old.masterKey, fresh.masterKey, me);
       } catch {
         throw new Error("Current password is wrong");
       }
       await api("/api/me", {
         method: "PATCH",
-        json: { password: { currentAuthHash: old.authHash, authHash: fresh.authHash, kdfSalt: salt, kdfIterations: KDF_ITERATIONS, encVaultKey } },
+        json: { password: { currentAuthHash: old.authHash, authHash: fresh.authHash, kdfSalt: salt, kdfIterations: KDF_ITERATIONS, encVaultKey, ...keys } },
       });
       await mutate("/api/me");
       await unlock(pw.next);
@@ -111,12 +117,17 @@ export default function SettingsPage() {
         <section className={card}>
           <h2 className={h2}><ShieldCheck size={16} className="text-emerald-500" /> How your data is protected</h2>
           <ul className="mt-3 space-y-2 text-[13px] leading-relaxed text-muted">
-            <li>• Your password never leaves this device. It&apos;s stretched with 600,000 rounds of PBKDF2 to create your encryption key.</li>
-            <li>• Vault items are encrypted with AES-256-GCM before upload — the server only stores unreadable ciphertext.</li>
-            <li>• The vault auto-locks after 15 minutes of inactivity or when you reload the page.</li>
-            <li>• Because we never see your password, it can&apos;t be reset. Keep it safe.</li>
+            <li>• Your password never leaves this device. It&apos;s stretched with 600,000 rounds of PBKDF2 to create your keys.</li>
+            <li>• Projects, notes, tasks, sketches, files, commands and saved links are encrypted in your browser (AES-256-GCM) before they are sent. The server stores only ciphertext and refuses plain text.</li>
+            <li>• What you share is encrypted again for each person, with their public key.</li>
+            <li>• The vault also auto-locks after 15 minutes of inactivity or when you reload the page.</li>
+            <li>• Because we never see your password, it can&apos;t be reset — forgetting it means losing your data. Keep it safe.</li>
           </ul>
+          <ServerView />
+          <a href="/security" className="mt-3 block text-[13px] font-medium text-fg/80 hover:underline">How it works, and its limits →</a>
         </section>
+
+        <PrivacySettings className={card} h2={h2} />
 
         <section className={card}>
           <h2 className={h2}><Smartphone size={16} /> Use it on your phone</h2>
@@ -126,5 +137,22 @@ export default function SettingsPage() {
         </section>
       </div>
     </PageFrame>
+  );
+}
+
+/** Link previews make the server fetch the link, so it sees that address: off unless you turn it on (per device). */
+function PrivacySettings({ className, h2 }: { className: string; h2: string }) {
+  const on = usePreviews();
+  return (
+    <section className={className}>
+      <h2 className={h2}><Link2 size={16} /> Link previews</h2>
+      <label className="mt-3 flex cursor-pointer items-start gap-3 text-[13px] leading-relaxed text-muted">
+        <input type="checkbox" checked={on} onChange={(e) => setPreviews(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--color-accent,currentColor)]" />
+        <span>
+          <b className="text-fg">Show titles and thumbnails for links</b> on this device. To get them, Stash&apos;s server opens the link for you — so it sees
+          that address while it does (nothing is stored). Off: links show just their site name, and YouTube thumbnails load straight from YouTube.
+        </span>
+      </label>
+    </section>
   );
 }

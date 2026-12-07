@@ -1,6 +1,6 @@
 import { db } from "@/lib/server/db";
 import { checkLogo, handler, HttpError, json, parse, requireUser } from "@/lib/server/http";
-import { projectInput } from "@/lib/validation";
+import { projectSealed } from "@/lib/server/sealed";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -37,7 +37,7 @@ export const PATCH = handler(async (req: Request, { params }: Ctx) => {
   const u = await requireUser();
   const { id } = await params;
   const before = await own(u.id, id);
-  const data = await parse(req, projectInput.partial());
+  const data = await parse(req, projectSealed.partial());
   await checkLogo(u.id, data.icon);
   const project = await db.project.update({ where: { id }, data });
   // A replaced or removed logo file is no longer used anywhere.

@@ -30,11 +30,11 @@ function SharedTasks() {
     (id: string | null) => setQuery(`/shared/tasks/${projectId}${id ? `?t=${encodeURIComponent(id)}` : ""}`),
     [projectId],
   );
-  if (error)
+  if (error || (data && !data.project))
     return (
       <div className="grid h-dvh place-items-center p-6 text-center text-[14px] text-muted">
         <div>
-          <p>{(error as Error).message}</p>
+          <p>{error ? (error as Error).message : "This shared list can't be decrypted on this device."}</p>
           <Link href="/shared" className="mt-3 inline-block font-semibold text-fg hover:underline">Back to Shared with me</Link>
         </div>
       </div>

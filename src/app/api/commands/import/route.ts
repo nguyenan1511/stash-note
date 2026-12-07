@@ -1,23 +1,21 @@
 import { db } from "@/lib/server/db";
 import { handler, HttpError, json, parse, requireUser } from "@/lib/server/http";
 import { rateLimit } from "@/lib/server/rate-limit";
-import { commandImport, LIMITS, planImport, type ImportCounts } from "@/lib/commands";
+import { LIMITS, type ImportCounts } from "@/lib/commands";
+import { commandSealedImport } from "@/lib/server/sealed";
 
-/** Bulk save from pasted text: same command → unchanged, same kind + name → updated (new session id), else created. */
+/** Bulk save from pasted text. The browser has compared with the saved commands (lib/commands.ts importBody). */
 export const POST = handler(async (req: Request) => {
   const u = await requireUser();
   if (!rateLimit(`command-import:${u.id}`, 20, 60_000)) throw new HttpError(429, "Too many imports, try again in a minute");
-  const { rows } = await parse(req, commandImport);
-  const existing = await db.command.findMany({ where: { userId: u.id }, select: { id: true, kind: true, name: true, command: true, note: true } });
-  const plan = planImport(rows, existing as Parameters<typeof planImport>[1]);
-  const creates = plan.filter((p) => p.action === "new").map((p) => ({ ...p.row, userId: u.id }));
-  if (existing.length + creates.length > LIMITS.perUser) throw new HttpError(400, `You can save up to ${LIMITS.perUser} commands`);
-  const updates = plan.flatMap((p) =>
-    p.action === "update" && p.id
-      ? [db.command.update({ where: { id: p.id }, data: { name: p.row.name, command: p.row.command, ...(p.row.note ? { note: p.row.note } : {}) } })]
-      : [],
-  );
-  await db.$transaction([...(creates.length ? [db.command.createMany({ data: creates })] : []), ...updates]);
-  const counts: ImportCounts = { created: creates.length, updated: updates.length, unchanged: plan.filter((p) => p.action === "same" || p.action === "dupe").length };
-  return json(counts);
+  const { creates, updates, unchanged } = await parse(req, commandSealedImport);
+  const count = await db.command.count({ where: { userId: u.id } });
+  if (count + creates.length > LIMITS.perUser) throw new HttpError(400, `You can save up to ${LIMITS.perUser} commands`);
+  const mine = updates.length ? await db.command.findMany({ where: { userId: u.id, id: { in: updates.map((x) => x.id) } }, select: { id: true } }) : [];
+  if (mine.length !== new Set(updates.map((x) => x.id)).size) throw new HttpError(400, "A command in this import no longer exists — try again");
+  await db.$transaction([
+    ...(creates.length ? [db.command.createMany({ data: creates.map((c) => ({ ...c, userId: u.id })) })] : []),
+    ...updates.map(({ id, ...data }) => db.command.update({ where: { id }, data })),
+  ]);
+  return json({ created: creates.length, updated: updates.length, unchanged } satisfies ImportCounts);
 });

@@ -4,7 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import useSWR, { mutate as globalMutate } from "swr";
 import useSWRInfinite from "swr/infinite";
 import { api } from "@/lib/api";
-import { normalizeUrl, type MediaCounts, type MediaMeta, type SavedMedia } from "@/lib/media";
+import { isShortLink, normalizeUrl, parseMedia, type MediaCounts, type MediaMeta, type SavedMedia } from "@/lib/media";
+import { previewsOn, usePreviews } from "@/lib/privacy";
 
 export const COUNT_KEY = "/api/media/count";
 type Page = { items: SavedMedia[]; next: string | null };
@@ -38,22 +39,39 @@ const bumpCounts = (todo: number, done: number) =>
 export function useMediaActions(todo: MediaList, done: MediaList) {
   const save = useCallback(
     async (urls: string[]) => {
+      // Links are encrypted before they reach the server, so cleaning them up and spotting ones already saved
+      // happens here. Short links are only expanded (through the server) when link previews are on.
+      let clean = urls.map((u) => normalizeUrl(u)).filter((x): x is string => !!x);
+      const invalid = urls.length - clean.length;
+      if (!clean.length) throw new Error("That doesn't look like a link");
+      if (previewsOn() && clean.some(isShortLink)) {
+        const r = await api<{ urls: string[] }>("/api/media/expand", { method: "POST", json: { urls: clean } }).catch(() => null);
+        if (r) clean = r.urls.map((u) => normalizeUrl(u) ?? u);
+      }
+      clean = [...new Set(clean)];
+      const known = new Map([...done.items, ...todo.items].filter((x) => !x.id.startsWith("tmp-")).map((x) => [x.url, x]));
+      const dupes = clean.map((u) => known.get(u)).filter((x): x is SavedMedia => !!x);
+      const fresh = clean.filter((u) => !known.has(u));
+
       const now = Date.now();
-      const temp: SavedMedia[] = urls.map((u, i) => ({ id: `tmp-${now}-${i}`, url: normalizeUrl(u) ?? u, watched: false, createdAt: new Date(now - i).toISOString() }));
+      const temp: SavedMedia[] = fresh.map((u, i) => ({ id: `tmp-${now}-${i}`, url: u, watched: false, createdAt: new Date(now - i).toISOString() }));
       const tempIds = new Set(temp.map((t) => t.id));
-      edit(todo, (items) => [...temp, ...items.filter((x) => !temp.some((t) => t.url === x.url))]);
+      const dupeIds = new Set(dupes.map((d) => d.id));
+      const moved = dupes.map((d) => ({ ...d, watched: false, createdAt: new Date(now + 1).toISOString() }));
+      edit(todo, (items) => [...moved, ...temp, ...items.filter((x) => !dupeIds.has(x.id))]);
+      const wasDone = dupes.filter((d) => d.watched).length;
+      if (wasDone) edit(done, (items) => items.filter((x) => !dupeIds.has(x.id)));
       try {
-        const r = await api<{ items: SavedMedia[]; duplicates: string[] }>("/api/media", { method: "POST", json: { urls } });
-        const ids = new Set(r.items.map((x) => x.id));
-        const dupes = new Set(r.duplicates);
-        const wasDone = done.items.filter((x) => dupes.has(x.id)).length;
-        const wasTodo = r.duplicates.length - wasDone;
-        edit(todo, (items) => [...r.items, ...items.filter((x) => !tempIds.has(x.id) && !ids.has(x.id))]);
-        if (wasDone) edit(done, (items) => items.filter((x) => !ids.has(x.id)));
-        bumpCounts(r.items.length - wasTodo, -wasDone);
-        return r;
+        const [r] = await Promise.all([
+          fresh.length ? api<{ items: SavedMedia[] }>("/api/media", { method: "POST", json: { urls: fresh } }) : Promise.resolve({ items: [] as SavedMedia[] }),
+          ...dupes.map((d) => api(`/api/media/${d.id}`, { method: "PATCH", json: { top: true } })),
+        ]);
+        edit(todo, (items) => [...moved, ...r.items, ...items.filter((x) => !tempIds.has(x.id) && !dupeIds.has(x.id))]);
+        bumpCounts(r.items.length + wasDone, -wasDone);
+        return { items: [...moved, ...r.items], duplicates: dupes.map((d) => d.id), invalid };
       } catch (e) {
-        edit(todo, (items) => items.filter((x) => !tempIds.has(x.id)));
+        todo.mutate();
+        done.mutate();
         throw e;
       }
     },
@@ -104,14 +122,24 @@ export function useMediaActions(todo: MediaList, done: MediaList) {
   return { save, setWatched, remove, restore };
 }
 
-/** Title / author / thumbnail, fetched only once the row scrolls into view. */
-export function useMediaMeta(id: string, enabled: boolean) {
-  return useSWR<MediaMeta>(enabled && !id.startsWith("tmp-") ? `/api/media/${id}/meta` : null, {
-    revalidateOnFocus: false,
-    revalidateOnReconnect: false,
-    dedupingInterval: 6 * 36e5,
-    shouldRetryOnError: false,
-  });
+/**
+ * Title / author / thumbnail, once the row scrolls into view. With link previews off nothing leaves the browser:
+ * YouTube thumbnails load straight from YouTube, other links show their platform and host.
+ */
+export function useMediaMeta(item: SavedMedia, enabled: boolean) {
+  const previews = usePreviews();
+  return useSWR<MediaMeta>(
+    enabled && !item.id.startsWith("tmp-") ? ["media-meta", item.url, previews] : null,
+    async ([, url, on]: [string, string, boolean]) => {
+      const local: MediaMeta = { title: "", author: "", thumb: parseMedia(url).thumb };
+      if (!on) return local;
+      const m = await api<MediaMeta>("/api/media/meta", { method: "POST", json: { url } }).catch(() => local);
+      if (m.thumb !== "remote") return m;
+      const r = await fetch("/api/media/thumb", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url }), credentials: "same-origin" });
+      return { ...m, thumb: r.ok ? URL.createObjectURL(await r.blob()) : null };
+    },
+    { revalidateOnFocus: false, revalidateOnReconnect: false, dedupingInterval: 6 * 36e5, shouldRetryOnError: false },
+  );
 }
 
 export function useInView<T extends Element>(margin = "300px") {

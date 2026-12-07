@@ -21,6 +21,7 @@ import { stripMarkup } from "@/lib/markdown";
 import {
   LIMITS, PRIORITY_META, STATUS_META, TASK_PRIORITY, TASK_STATUS, addDays, dueLabel, type Task, type TaskResource,
 } from "@/lib/tasks";
+import { FileImg, FileLink } from "../file-img";
 
 const fmtSize = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
 
@@ -580,14 +581,14 @@ function ResourceCard({ r, task, readOnly, sharedNoteHref, onRemove }: { r: Task
     external = true;
   } else if (r.kind === "item") {
     icon = r.locked ? <Lock size={16} className="text-faint" /> : linkUrl ? <Favicon url={linkUrl} size={18} /> : r.item?.type === "image" ? <ImageIcon size={17} className="text-muted" /> : <FileText size={17} className="text-muted" />;
-    title = r.itemTitle ?? "Note";
+    title = r.itemTitle ?? (r.item ? r.item.label || (r.item.type === "image" ? "Image" : stripMarkup(r.item.content).trim().split("\n")[0]?.slice(0, 80)) || "Untitled" : "Note");
     sub = r.locked ? "Note · not shared with you" : "Note in this project";
     href = r.locked || !r.itemId ? null : sharedNoteHref ? sharedNoteHref(r.itemId) : `/projects/${task.projectId}?n=${r.itemId}`;
   } else {
-    icon = isImage ? <img src={`/api/files/${r.fileId}`} alt="" className="h-8 w-8 rounded-[6px] object-cover" /> : <FileIcon size={17} className="text-muted" />;
+    icon = isImage && r.fileId ? <FileImg id={r.fileId} alt="" className="h-8 w-8 rounded-[6px] object-cover" /> : <FileIcon size={17} className="text-muted" />;
     title = r.label || "File";
     sub = r.file ? fmtSize(r.file.size) : "File";
-    href = `/api/files/${r.fileId}`;
+    href = r.fileId ? `file:${r.fileId}` : null;
     external = isImage;
     download = isImage ? undefined : r.label || "file";
   }
@@ -608,6 +609,10 @@ function ResourceCard({ r, task, readOnly, sharedNoteHref, onRemove }: { r: Task
     <div className={clsx("group flex items-center rounded-[8px] transition hover:bg-fg/[0.045]", r.locked && "opacity-70")} title={r.locked ? "The owner hasn't shared this note with you" : undefined}>
       {!href ? (
         <div className={cls}>{body}</div>
+      ) : href.startsWith("file:") ? (
+        <FileLink id={href.slice(5)} name={download} className={cls}>
+          {body}
+        </FileLink>
       ) : external || download ? (
         <a href={href} target={download ? undefined : "_blank"} rel="noopener noreferrer" download={download} className={cls}>
           {body}

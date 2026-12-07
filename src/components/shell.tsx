@@ -14,6 +14,9 @@ import { api, type Me, type Project, type SharedNote } from "@/lib/api";
 import { isMac, matches, targetHref } from "@/lib/shortcuts";
 import { useToast } from "./ui/toast";
 import { useVault } from "./vault-context";
+import { forgetContentKey, loadContentKey, useContentKey } from "@/lib/content-key";
+import { migratePlainData } from "@/lib/e2e-migrate";
+import { UnlockScreen } from "./unlock-screen";
 import { CommandPalette } from "./command-palette";
 import { ProjectDialog } from "./project-dialog";
 import { ProjectIcon } from "./project-icon";
@@ -26,6 +29,16 @@ export function Shell({ username, children }: { username: string; children: Reac
 
   useEffect(() => setDrawer(false), [pathname]);
   useJumpShortcuts();
+  // End-to-end encryption: pick up this device's keys for the signed-in user; without them, ask for the password.
+  const { data: me } = useSWR<Me>("/api/me", { refreshInterval: 0 });
+  const keys = useContentKey();
+  useEffect(() => {
+    if (me?.id) void loadContentKey(me.id);
+  }, [me?.id]);
+  // once unlocked, encrypt anything still stored as plain text from before (a no-op when there is nothing)
+  useEffect(() => {
+    if (keys.status === "ready") migratePlainData().catch(() => {});
+  }, [keys.status]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -41,6 +54,8 @@ export function Shell({ username, children }: { username: string; children: Reac
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+
+  if (keys.status === "locked" && me) return <UnlockScreen username={username} />;
 
   const sidebar = (rail: boolean) => (
     <Sidebar username={username} rail={rail} onSearch={() => setPalette(true)} onNewProject={() => setCreating(true)} />
@@ -200,6 +215,7 @@ function Sidebar({ username, rail, onSearch, onNewProject }: { username: string;
 
   const logout = async () => {
     lock();
+    await forgetContentKey();
     await api("/api/auth/logout", { method: "POST" }).catch(() => {});
     router.replace("/login");
     router.refresh();

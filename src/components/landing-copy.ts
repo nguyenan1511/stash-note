@@ -1,3 +1,4 @@
+import type { PlaygroundCopy } from "@/components/encryption-playground";
 // Words on the landing page, in English (/) and Vietnamese (/vi).
 // The promise: save the things you use every day, find them again in a second, and see where each project stands.
 
@@ -23,7 +24,7 @@ export type LandingCopy = {
     sketch: Card;
     statusWords: { todo: string; doing: string; done: string; lastNote: string };
   };
-  security: { eyebrow: string; title: string; sub: string; flow: [Card, Card, Card]; points: [Card, Card, Card]; note: string };
+  security: { eyebrow: string; title: string; sub: string; flow: [Card, Card, Card]; points: [Card, Card, Card]; note: string; playground: PlaygroundCopy };
   closing: { title: string; sub: string };
 };
 
@@ -31,7 +32,7 @@ export const COPY: Record<Lang, LandingCopy> = {
   en: {
     nav: { features: "Features", security: "Security", signIn: "Sign in", getStarted: "Get started", theme: "Toggle dark mode", otherLang: "Tiếng Việt", otherHref: "/vi", signInHref: "/login", registerHref: "/login?mode=register" },
     hero: {
-      badge: "Private by default · vault encrypted on your device",
+      badge: "End-to-end encrypted · we can't read your notes",
       h1: ["Save it once.", "Find it in a second."],
       sub: "The links, commands, passwords and notes you reach for every day — and where each project stands. Stashed by project, found with ⌘K.",
       cta: "Create your free stash",
@@ -65,7 +66,7 @@ export const COPY: Record<Lang, LandingCopy> = {
     security: {
       eyebrow: "Security",
       title: "Your secrets stay yours.",
-      sub: "Built for the things you'd never paste into a shared doc. The vault is end-to-end encrypted — even we can't open it.",
+      sub: "Projects, notes, tasks, files and the vault are encrypted in your browser before they are sent. The server stores only ciphertext — we can't read it, and you can check that yourself.",
       flow: [
         { t: "Your password", d: "stays on this device" },
         { t: "Encrypted here", d: "with your own key" },
@@ -73,10 +74,26 @@ export const COPY: Record<Lang, LandingCopy> = {
       ],
       points: [
         { t: "Your password never leaves your device", d: "It's turned into keys in your browser (PBKDF2-SHA256). The server only sees a hash, which it hashes again." },
-        { t: "The vault is sealed before upload", d: "Each vault item is encrypted with a key only you hold. We store data we can't read." },
-        { t: "Private by default", d: "Nothing is public unless you share it. Signed-in pages stay out of search engines, and everything runs over HTTPS." },
+        { t: "Everything is sealed before upload", d: "Notes, tasks, sketches, files, commands, links and the vault are encrypted with a key only you hold. The server refuses plain text." },
+        { t: "Sharing stays private too", d: "What you share is encrypted again with the other person's public key. Nothing is public, and Settings shows exactly what the server sees." },
       ],
-      note: "Only you hold the key, so a forgotten password can't be reset — keep it somewhere safe.",
+      note: "Only you hold the key, so a forgotten password can't be reset — keep it somewhere safe. How it works and its limits: stashnote.space/security",
+      playground: {
+        title: "Try it — right here, in this tab",
+        sub: "Type a password and a note. Your browser turns them into what Stash would store, using the same code the app runs. Then try opening it with another password.",
+        password: "Password",
+        note: "A note",
+        sample: "Office Wi-Fi: sunflower-42",
+        step1: "Your password became a key in {ms} ms (PBKDF2, 600,000 rounds) — on this device.",
+        step1Busy: "Making a key from your password…",
+        step2: "What Stash's server would store",
+        step3: "Open it again",
+        openWith: "With the password",
+        opened: "Decrypted:",
+        wrong: "Can't decrypt — wrong password. Without your password the server can't either.",
+        again: "Encrypt again",
+        footer: "Nothing here leaves your browser: open developer tools → Network and watch — no request is made. Encrypting the same note twice gives different ciphertext, so nothing can be guessed from it.",
+      },
     },
     closing: { title: "Start your stash.", sub: "Free. Works in any browser — add it to your Home Screen and it opens like an app." },
   },
@@ -84,7 +101,7 @@ export const COPY: Record<Lang, LandingCopy> = {
   vi: {
     nav: { features: "Tính năng", security: "Bảo mật", signIn: "Đăng nhập", getStarted: "Bắt đầu", theme: "Đổi giao diện sáng / tối", otherLang: "English", otherHref: "/", signInHref: "/login?lang=vi", registerHref: "/login?mode=register&lang=vi" },
     hero: {
-      badge: "Riêng tư mặc định · vault mã hoá ngay trên máy bạn",
+      badge: "Mã hoá đầu-cuối · chúng tôi không đọc được ghi chú của bạn",
       h1: ["Lưu một lần.", "Tìm trong một giây."],
       sub: "Link, câu lệnh, mật khẩu và ghi chú bạn dùng mỗi ngày — cùng tình trạng của từng dự án. Gọn theo dự án, tìm lại bằng ⌘K.",
       cta: "Tạo stash miễn phí",
@@ -118,7 +135,7 @@ export const COPY: Record<Lang, LandingCopy> = {
     security: {
       eyebrow: "Bảo mật",
       title: "Bí mật của bạn là của bạn.",
-      sub: "Dành cho những thứ bạn không bao giờ dán vào tài liệu chung. Vault được mã hoá đầu-cuối — ngay cả chúng tôi cũng không mở được.",
+      sub: "Dự án, ghi chú, task, file và vault được mã hoá ngay trong trình duyệt trước khi gửi đi. Server chỉ lưu dữ liệu đã mã hoá — chúng tôi không đọc được, và bạn tự kiểm tra được.",
       flow: [
         { t: "Mật khẩu của bạn", d: "nằm trên máy này" },
         { t: "Mã hoá tại đây", d: "bằng khoá của riêng bạn" },
@@ -126,10 +143,26 @@ export const COPY: Record<Lang, LandingCopy> = {
       ],
       points: [
         { t: "Mật khẩu không rời khỏi máy", d: "Trình duyệt biến mật khẩu thành khoá (PBKDF2-SHA256). Server chỉ nhận một mã băm và băm thêm lần nữa." },
-        { t: "Vault được niêm phong trước khi tải lên", d: "Mỗi mục trong vault được mã hoá bằng khoá chỉ bạn giữ. Chúng tôi lưu dữ liệu mà chính mình không đọc được." },
-        { t: "Riêng tư mặc định", d: "Không có gì công khai trừ khi bạn chia sẻ. Trang sau đăng nhập không xuất hiện trên Google, mọi kết nối đều qua HTTPS." },
+        { t: "Mọi thứ được niêm phong trước khi tải lên", d: "Ghi chú, task, sketch, file, câu lệnh, link và vault được mã hoá bằng khoá chỉ bạn giữ. Server từ chối dữ liệu chưa mã hoá." },
+        { t: "Chia sẻ cũng riêng tư", d: "Thứ bạn chia sẻ được mã hoá lại bằng khoá công khai của người nhận. Không có gì công khai, và phần Cài đặt cho bạn xem chính xác server thấy gì." },
       ],
-      note: "Chỉ bạn giữ khoá, nên quên mật khẩu thì không khôi phục được — hãy cất nó ở nơi an toàn.",
+      note: "Chỉ bạn giữ khoá, nên quên mật khẩu thì không khôi phục được — hãy cất nó ở nơi an toàn. Cách hoạt động và giới hạn: stashnote.space/security",
+      playground: {
+        title: "Thử ngay tại đây, trong tab này",
+        sub: "Gõ một mật khẩu và một ghi chú. Trình duyệt sẽ biến chúng thành thứ Stash lưu trên server — dùng đúng đoạn code mà app đang chạy. Rồi thử mở lại bằng mật khẩu khác.",
+        password: "Mật khẩu",
+        note: "Một ghi chú",
+        sample: "Wi-Fi văn phòng: hoahuongduong-42",
+        step1: "Mật khẩu đã thành khoá sau {ms} ms (PBKDF2, 600.000 vòng) — ngay trên máy này.",
+        step1Busy: "Đang tạo khoá từ mật khẩu…",
+        step2: "Thứ server của Stash sẽ lưu",
+        step3: "Mở lại",
+        openWith: "Bằng mật khẩu",
+        opened: "Đã giải mã:",
+        wrong: "Không giải mã được — sai mật khẩu. Không có mật khẩu của bạn thì server cũng vậy.",
+        again: "Mã hoá lại",
+        footer: "Không có gì ở đây rời khỏi trình duyệt: mở Developer tools → Network để xem — không có request nào. Mã hoá cùng một ghi chú hai lần cho ra hai chuỗi khác nhau, nên không đoán được gì từ đó.",
+      },
     },
     closing: { title: "Bắt đầu stash của bạn.", sub: "Miễn phí. Chạy trên mọi trình duyệt — thêm vào màn hình chính là dùng như một app." },
   },

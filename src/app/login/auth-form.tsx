@@ -7,6 +7,7 @@ import { ArrowRight, Check, Eye, EyeOff, KeyRound, Loader2, X } from "lucide-rea
 import { useVault } from "@/components/vault-context";
 import { api, type Me } from "@/lib/api";
 import { createVaultKey, deriveKeys, KDF_ITERATIONS, randomSalt, unwrapVaultKey } from "@/lib/crypto";
+import { ensureContentKey, newAccountKeys, rememberAccountKeys } from "@/lib/content-key";
 import type { AuthCopy } from "./auth-copy";
 
 type Mode = "login" | "register";
@@ -97,14 +98,20 @@ export function AuthForm({ c, initialMode = "login" }: { c: AuthCopy; initialMod
         const salt = randomSalt();
         const { authHash, masterKey } = await deriveKeys(password, salt, KDF_ITERATIONS);
         const { vaultKey, encVaultKey } = await createVaultKey(masterKey);
-        await api("/api/auth/register", { method: "POST", json: { username, authHash, kdfSalt: salt, kdfIterations: KDF_ITERATIONS, encVaultKey } });
+        const content = await newAccountKeys(masterKey);
+        await api("/api/auth/register", {
+          method: "POST",
+          json: { username, authHash, kdfSalt: salt, kdfIterations: KDF_ITERATIONS, encVaultKey, encContentKey: content.encContentKey, publicKey: content.publicKey, encPrivateKey: content.encPrivateKey },
+        });
         setKey(vaultKey);
+        await rememberAccountKeys((await api<Me>("/api/me")).id, content);
       } else {
         const pre = await api<{ salt: string; iterations: number }>("/api/auth/prelogin", { method: "POST", json: { identifier: username } });
         const { authHash, masterKey } = await deriveKeys(password, pre.salt, pre.iterations);
         await api("/api/auth/login", { method: "POST", json: { identifier: username, authHash } });
         const me = await api<Me>("/api/me");
         setKey(await unwrapVaultKey(masterKey, me.encVaultKey));
+        await ensureContentKey(masterKey, me);
       }
       router.replace("/projects");
       router.refresh();

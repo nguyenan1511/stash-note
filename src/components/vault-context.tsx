@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { deriveKeys, unwrapVaultKey } from "@/lib/crypto";
+import { ensureContentKey } from "@/lib/content-key";
 import { api, type Me } from "@/lib/api";
 
 const AUTO_LOCK_MS = 15 * 60_000;
@@ -33,6 +34,8 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     } catch {
       throw new Error("Wrong password");
     }
+    // the password is at hand: make sure this device also has the content key
+    await ensureContentKey(masterKey, me).catch(() => {});
   }, []);
 
   useEffect(() => {

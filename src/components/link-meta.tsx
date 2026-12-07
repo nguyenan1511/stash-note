@@ -3,14 +3,19 @@
 import useSWR from "swr";
 import clsx from "clsx";
 import { api } from "@/lib/api";
+import { usePreviews } from "@/lib/privacy";
 
 export type LinkMeta = { title: string; site: string; icon: string };
 
 const fetchMeta = ([, url]: [string, string]) => api<LinkMeta>("/api/link-meta", { method: "POST", json: { url } });
 
-/** Title + favicon for a URL, fetched once per URL and cached server-side. */
+/**
+ * Title + favicon for a URL — only when link previews are on (Settings → Privacy), since the server has to fetch the
+ * page. Otherwise nothing is asked and links show their host.
+ */
 export function useLinkMeta(url?: string | null) {
-  return useSWR<LinkMeta>(url ? ["link-meta", url] : null, fetchMeta, {
+  const on = usePreviews();
+  return useSWR<LinkMeta>(url && on ? ["link-meta", url] : null, fetchMeta, {
     revalidateOnFocus: false,
     revalidateOnReconnect: false,
     refreshInterval: 0,

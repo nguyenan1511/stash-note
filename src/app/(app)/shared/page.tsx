@@ -14,6 +14,7 @@ import { ProjectIcon } from "@/components/project-icon";
 import { shortDate, longDate } from "@/components/notes/model";
 import { stripMarkup } from "@/lib/markdown";
 import type { SharedNote } from "@/lib/api";
+import { FileImg } from "@/components/file-img";
 
 export default function SharedPage() {
   return (
@@ -30,8 +31,11 @@ const ICON = { link: Link2, code: Code2, image: ImageIcon, text: null } as const
 
 function Shared() {
   const search = useSearchParams();
-  const { data: list } = useSWR<SharedNote[]>("/api/shared");
-  const { data: lists } = useSWR<SharedTaskList[]>("/api/shared/tasks");
+  // each is a copy encrypted for me; one this device can't open (no project) is left out
+  const { data: allNotes } = useSWR<SharedNote[]>("/api/shared");
+  const { data: allLists } = useSWR<SharedTaskList[]>("/api/shared/tasks");
+  const list = useMemo(() => allNotes?.filter((n) => n.project), [allNotes]);
+  const lists = useMemo(() => allLists?.filter((l) => l.name !== undefined), [allLists]);
   const [q, setQ] = useState("");
   const selectedId = search.get("n");
   const select = (id: string | null) => setQuery(id ? `/shared?n=${id}` : "/shared");
@@ -142,7 +146,7 @@ function SharedView({ id, onBack }: { id: string; onBack: () => void }) {
       <p className="mb-1.5 text-center text-[11.5px] text-faint">{longDate(note.updatedAt)}</p>
       <h1 className="text-[22px] font-bold leading-tight tracking-[-0.02em]">{note.label || "Untitled"}</h1>
       {note.type === "image" ? (
-        <img src={`/api/files/${note.content}`} alt={note.label} className="mt-3 max-h-[70vh] w-full rounded-[10px] object-contain ring-1 ring-line" />
+        <FileImg id={note.content} alt={note.label} className="min-h-24 mt-3 max-h-[70vh] w-full rounded-[10px] object-contain ring-1 ring-line" />
       ) : (
         <LiveEditor value={note.content} onChange={() => {}} readOnly wholeCode={note.type === "code"} />
       )}

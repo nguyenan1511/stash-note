@@ -2,6 +2,7 @@ import {
   BookOpen, Briefcase, Camera, ChartColumn, Cloud, Code2, CreditCard, Database, Folder, Gamepad2, Globe, Heart, Landmark, Link2, Lock,
   Notebook, Package, Palette, Puzzle, Rocket, Server, Shield, ShoppingCart, Smartphone, FlaskConical, Users, Wrench, Zap, type LucideIcon,
 } from "lucide-react";
+import { FileImg } from "./file-img";
 
 /** Project icons are SVG (lucide) keys. Older projects stored emoji — those are mapped to the closest icon. */
 export const PROJECT_ICONS: Record<string, LucideIcon> = {
@@ -28,8 +29,8 @@ export function ProjectIcon({ value, size = 16, strokeWidth = 1.8, className, st
   const logo = logoId(value);
   if (logo)
     return (
-      <img
-        src={`/api/files/${logo}`}
+      <FileImg
+        id={logo}
         alt=""
         aria-hidden
         draggable={false}

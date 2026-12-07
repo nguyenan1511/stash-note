@@ -16,6 +16,7 @@ import { LiveEditor, blockCommand } from "./live-editor";
 import { toggleUiPref } from "@/lib/ui-prefs";
 import { stripBlockMarkers } from "@/lib/blocks";
 import { secretKind, type Item, type VaultEntry } from "@/lib/api";
+import { FileImg, FileLink } from "../file-img";
 
 type Props = {
   note: NoteRef | null;
@@ -269,10 +270,10 @@ function ItemEditor({
 
       {item.type === "image" ? (
         <figure className="mt-3">
-          <img src={`/api/files/${item.content}`} alt={label} className="max-h-[70vh] w-full rounded-[10px] object-contain ring-1 ring-line" />
-          <a href={`/api/files/${item.content}`} download={label || "image"} className="mt-3 inline-flex items-center gap-1.5 text-[14px] font-medium hover:underline">
+          <FileImg id={item.content} alt={label} className="max-h-[70vh] min-h-24 w-full rounded-[10px] object-contain ring-1 ring-line" />
+          <FileLink id={item.content} name={label || "image"} className="mt-3 inline-flex items-center gap-1.5 text-[14px] font-medium hover:underline">
             <Download size={14} /> Download
-          </a>
+          </FileLink>
         </figure>
       ) : (
         <>

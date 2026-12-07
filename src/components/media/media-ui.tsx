@@ -104,7 +104,7 @@ export function MediaRow({
   onDelete: () => void;
 }) {
   const [ref, seen] = useInView<HTMLLIElement>();
-  const { data: meta } = useMediaMeta(item.id, seen);
+  const { data: meta } = useMediaMeta(item, seen);
   const p = parseMedia(item.url);
   const pending = item.id.startsWith("tmp-") || (seen && !meta);
   const title = meta?.title || (pending ? "" : fallbackTitle(p));
@@ -301,8 +301,8 @@ export function Player({
   onNext: () => void;
 }) {
   const p = parseMedia(item.url);
-  const { data: meta } = useMediaMeta(item.id, true);
-  const { data: nextMeta } = useMediaMeta(next?.id ?? "", !!next);
+  const { data: meta } = useMediaMeta(item, true);
+  const { data: nextMeta } = useMediaMeta(next ?? { id: "tmp-none", url: "", watched: false, createdAt: "" }, !!next);
   const title = meta?.title || fallbackTitle(p);
   const [drag, setDrag] = useState(0);
   const start = useRef<number | null>(null);

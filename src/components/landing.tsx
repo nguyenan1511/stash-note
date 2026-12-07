@@ -21,6 +21,7 @@ import {
 import { ThemeToggle } from "@/components/theme-toggle";
 import { COPY, type Lang, type LandingCopy } from "@/components/landing-copy";
 import { LandingDemo } from "@/components/landing-demo";
+import { EncryptionPlayground } from "@/components/encryption-playground";
 import { ScrollReveal } from "@/components/scroll-reveal";
 import { reveal, REVEAL_BOOT } from "@/lib/reveal";
 
@@ -452,6 +453,9 @@ function Security({ c }: { c: LandingCopy }) {
           <p className="p-5 text-[12.5px] text-fg/45">{s.note}</p>
         </div>
       </div>
+      <div {...reveal("up", 100)} className={`${WRAP} relative mt-8`}>
+        <EncryptionPlayground c={s.playground} />
+      </div>
     </section>
   );
 }
@@ -487,6 +491,9 @@ function Closing({ c }: { c: LandingCopy }) {
   );
 }
 
+/** The commit this deployment was built from (Vercel sets it), so the running code can be matched to the source. */
+const BUILD = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? "";
+
 export function Landing({ lang = "en" }: { lang?: Lang }) {
   const c = COPY[lang];
   return (
@@ -506,10 +513,11 @@ export function Landing({ lang = "en" }: { lang?: Lang }) {
         <div className={`${WRAP} flex flex-col items-center justify-between gap-3 text-[12.5px] text-fg/45 sm:flex-row`}>
           <span className="flex items-center gap-2.5">
             <Logo size={20} /> © {new Date().getFullYear()} Stash · stashnote.space
+            {BUILD && <span title="The code version this site runs">· build {BUILD}</span>}
           </span>
           <span className="flex flex-wrap justify-center gap-5">
             <a href="#features" className="hover:text-fg">{c.nav.features}</a>
-            <a href="#security" className="hover:text-fg">{c.nav.security}</a>
+            <Link href="/security" className="hover:text-fg">{c.nav.security}</Link>
             <Link href={c.nav.signInHref} className="hover:text-fg">{c.nav.signIn}</Link>
             <Link href={c.nav.otherHref} hrefLang={lang === "vi" ? "en" : "vi"} className="hover:text-fg">{c.nav.otherLang}</Link>
           </span>

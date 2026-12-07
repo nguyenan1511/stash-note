@@ -20,6 +20,7 @@ import {
   type Field,
   type Grid,
   type ImportResult,
+  type ImportRow,
   type Mapping,
 } from "@/lib/task-import";
 import { PRIORITY_META, STATUS_META, type Task } from "@/lib/tasks";
@@ -177,10 +178,37 @@ function MapStep({ source, setSource, projectId, tasks, onDone }: { source: Sour
   async function run() {
     setBusy(true);
     try {
-      const res = await api<ImportResult>(`/api/projects/${projectId}/tasks/import`, {
-        method: "POST",
-        json: { rows: rows.map(({ externalId, title, notes, status, priority, tags }) => ({ externalId, title, notes, status, priority, tags })) },
-      });
+      // Titles and notes are encrypted on the server, so the comparison with existing tasks happens here:
+      // a row whose "#" matches a task updates it (tags are merged), unchanged rows aren't sent at all.
+      const byExt = new Map(tasks.filter((t) => t.externalId).map((t) => [t.externalId!, t]));
+      const seen = new Set<string>();
+      let unchanged = 0;
+      const send: (Pick<ImportRow, "externalId" | "title" | "notes" | "status" | "priority" | "tags"> & { id?: string })[] = [];
+      for (const r of rows) {
+        if (r.externalId) {
+          if (seen.has(r.externalId)) continue;
+          seen.add(r.externalId);
+        }
+        const tags = [...new Set(r.tags.map((t) => t.trim().toLowerCase()).filter(Boolean))];
+        const old = r.externalId ? byExt.get(r.externalId) : undefined;
+        if (!old) {
+          send.push({ externalId: r.externalId, title: r.title, notes: r.notes, status: r.status, priority: r.priority, tags });
+          continue;
+        }
+        const merged = [...new Set([...old.tags, ...tags])].slice(0, 10);
+        const same =
+          r.title === old.title &&
+          r.notes === old.notes &&
+          (!r.priority || r.priority === old.priority) &&
+          (!r.status || r.status === old.status) &&
+          merged.length === old.tags.length;
+        if (same) unchanged++;
+        else send.push({ id: old.id, externalId: r.externalId, title: r.title, notes: r.notes, status: r.status, priority: r.priority, tags: merged });
+      }
+      const res = send.length
+        ? await api<ImportResult>(`/api/projects/${projectId}/tasks/import`, { method: "POST", json: { rows: send } })
+        : { created: 0, updated: 0, unchanged: 0 };
+      res.unchanged = unchanged;
       try {
         if (mapping.status >= 0 && head[mapping.status]) localStorage.setItem(PREF_KEY(projectId), JSON.stringify({ statusHeader: head[mapping.status].toLowerCase() }));
       } catch {}

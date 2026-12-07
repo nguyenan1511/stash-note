@@ -17,21 +17,23 @@ model User {
   email         String?  @unique // stored lowercase
   // Zero-knowledge auth: the client never sends the raw password.
   // It derives masterKey = PBKDF2(password, kdfSalt) and sends authHash derived from it.
-  authHash      String   // scrypt(authHash-from-client) stored as "salt:hash"
-  kdfSalt       String   // base64, used by the client for PBKDF2
+  authHash      String // scrypt(authHash-from-client) stored as "salt:hash"
+  kdfSalt       String // base64, used by the client for PBKDF2
   kdfIterations Int
-  encVaultKey   String   // vault AES key, encrypted client-side with masterKey
+  encVaultKey   String // vault AES key, encrypted client-side with masterKey
+  encContentKey String? // AES key for notes, tasks, projects… encrypted client-side with masterKey. Set once (docs/e2e-encryption-plan.md)
+  publicKey     String? // ECDH P-256 public key (SPKI, base64): others encrypt shares for this user with it
+  encPrivateKey String? // matching private key (PKCS8), encrypted client-side with masterKey
   shortcuts     Json     @default("[]") // user-defined "jump to" keyboard shortcuts (see src/lib/shortcuts.ts)
   createdAt     DateTime @default(now())
 
-  sessions   Session[]
-  projects   Project[]
-  items      Item[]
-  vaultItems VaultItem[]
-  files      FileBlob[]
-  linkMetas  LinkMeta[]
-  sharesOwned    ItemShare[] @relation("SharesOwned")
-  sharesReceived ItemShare[] @relation("SharesReceived")
+  sessions           Session[]
+  projects           Project[]
+  items              Item[]
+  vaultItems         VaultItem[]
+  files              FileBlob[]
+  sharesOwned        ItemShare[]     @relation("SharesOwned")
+  sharesReceived     ItemShare[]     @relation("SharesReceived")
   tasks              Task[]
   taskSharesOwned    TaskListShare[] @relation("TaskSharesOwned")
   taskSharesReceived TaskListShare[] @relation("TaskSharesReceived")
@@ -76,7 +78,7 @@ model Item {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   projectId String
   project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  type      String   // link | text | image | code
+  type      String // link | text | image | code
   section   String   @default("")
   label     String   @default("")
   content   String   @default("") // url, text, code, or file id for images
@@ -101,6 +103,10 @@ model ItemShare {
   owner     User     @relation("SharesOwned", fields: [ownerId], references: [id], onDelete: Cascade)
   userId    String
   user      User     @relation("SharesReceived", fields: [userId], references: [id], onDelete: Cascade)
+  // End-to-end encrypted copy for the recipient (docs/e2e-encryption-plan.md):
+  data      String   @default("") // the shared content, AES-GCM with a per-share key ("iv.ct")
+  wrapped   String   @default("") // that key, encrypted for the recipient's public key (ECDH)
+  ownerKey  String   @default("") // that key, encrypted with the owner's content key, so the owner can update the copy
   createdAt DateTime @default(now())
 
   @@unique([itemId, userId])
@@ -114,6 +120,7 @@ model FileBlob {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   mime      String
   size      Int
+  key       String? // per-file AES key, encrypted with the owner's content key; data is then ciphertext. null = legacy plain file
   data      Bytes
   createdAt DateTime @default(now())
 
@@ -189,6 +196,10 @@ model TaskListShare {
   owner     User     @relation("TaskSharesOwned", fields: [ownerId], references: [id], onDelete: Cascade)
   userId    String
   user      User     @relation("TaskSharesReceived", fields: [userId], references: [id], onDelete: Cascade)
+  // End-to-end encrypted copy for the recipient (docs/e2e-encryption-plan.md):
+  data      String   @default("") // the shared content, AES-GCM with a per-share key ("iv.ct")
+  wrapped   String   @default("") // that key, encrypted for the recipient's public key (ECDH)
+  ownerKey  String   @default("") // that key, encrypted with the owner's content key, so the owner can update the copy
   createdAt DateTime @default(now())
 
   @@unique([projectId, userId])
@@ -202,27 +213,12 @@ model VaultItem {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   projectId String?
   project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
-  data      String   // base64(iv) + "." + base64(ciphertext of JSON)
+  data      String // base64(iv) + "." + base64(ciphertext of JSON)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([userId])
   @@index([projectId])
-}
-
-// Cached link previews (title + favicon), fetched server-side, scoped per user.
-model LinkMeta {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  url       String
-  title     String   @default("")
-  site      String   @default("")
-  icon      String   @default("") // data: URI, max ~40KB
-  ok        Boolean  @default(false)
-  fetchedAt DateTime @default(now())
-
-  @@unique([userId, url])
 }
 
 // Saved terminal commands: Claude session resumes, skills, any snippet. One click copies `command`.
@@ -242,7 +238,7 @@ model Command {
   @@index([userId])
 }
 
-// Watch later. Only the link is stored; platform, title and thumbnail are derived from it when shown (src/lib/media.ts).
+// Watch later. Only the link is stored (encrypted); platform and thumbnail are derived from it in the browser (src/lib/media.ts).
 model SavedMedia {
   id        String   @id @default(cuid())
   userId    String
@@ -251,6 +247,5 @@ model SavedMedia {
   watched   Boolean  @default(false)
   createdAt DateTime @default(now())
 
-  @@unique([userId, url])
   @@index([userId, watched, createdAt])
 }

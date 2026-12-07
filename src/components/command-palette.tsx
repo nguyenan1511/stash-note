@@ -18,6 +18,28 @@ type Results = {
   items: (Item & { project: Pick<Project, "id" | "name" | "icon"> })[];
   tasks?: { id: string; title: string; status: string; dueDate: string | null; project: Pick<Project, "id" | "name" | "icon"> }[];
 };
+type SearchIndex = {
+  projects: Project[];
+  items: Item[];
+  tasks: { id: string; projectId: string; title: string; tags: string[]; status: string; dueDate: string | null }[];
+};
+
+function searchIndex(index: SearchIndex | undefined, q: string): Results | undefined {
+  if (!index || !q) return undefined;
+  const t = q.toLowerCase();
+  const has = (...v: (string | null | undefined)[]) => v.some((x) => x?.toLowerCase().includes(t));
+  const head = new Map(index.projects.map((p) => [p.id, { id: p.id, name: p.name, icon: p.icon }]));
+  const none = { id: "", name: "", icon: "folder" };
+  return {
+    projects: index.projects.filter((p) => has(p.name, p.description)).slice(0, 8),
+    items: index.items.filter((i) => has(i.label, i.content, i.section)).slice(0, 20).map((i) => ({ ...i, project: head.get(i.projectId) ?? none })),
+    tasks: index.tasks
+      .filter((x) => has(x.title) || x.tags.includes(t))
+      .slice(0, 10)
+      .map((x) => ({ id: x.id, title: x.title, status: x.status, dueDate: x.dueDate, project: head.get(x.projectId) ?? none })),
+  };
+}
+
 const ITEM_ICON = { link: Link2, text: FileText, code: Code2, image: FileText };
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -38,9 +60,9 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   }, [open]);
 
   const { data: all } = useSWR<Project[]>(open ? "/api/projects" : null);
-  const { data } = useSWR<Results>(open && debounced ? `/api/search?q=${encodeURIComponent(debounced)}` : null, {
-    keepPreviousData: true,
-  });
+  // Everything is encrypted on the server, so search runs here, over the decrypted index (fetched when opened).
+  const { data: index } = useSWR<SearchIndex>(open ? "/api/search-index" : null, { revalidateOnFocus: false, dedupingInterval: 30_000 });
+  const data = useMemo(() => searchIndex(index, debounced), [index, debounced]);
 
   // Saved commands are few and already cached by the sidebar — match them here instantly, no server round trip.
   const { data: commands } = useSWR<Command[]>(open ? "/api/commands" : null);

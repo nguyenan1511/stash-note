@@ -456,7 +456,7 @@ function Workspace() {
         open={sharingTasks}
         onClose={() => setSharingTasks(false)}
         title={`Share “${project.name}” tasks`}
-        intro="People you add see every task of this project — status, due dates, checklists, notes and files — under “Shared with me”. View only. Linked notes open only if you shared those notes too."
+        intro="People you add see every task of this project — status, due dates, checklists, notes and files — under “Shared with me”. View only. Linked notes show their title only. What you share is encrypted for them — Stash can’t read it."
         endpoint={sharingTasks ? `/api/projects/${id}/task-shares` : null}
         onChanged={() => mutate(projectTasksKey(id))}
       />

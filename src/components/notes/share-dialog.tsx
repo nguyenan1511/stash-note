@@ -5,6 +5,7 @@ import useSWR, { mutate } from "swr";
 import { AlertTriangle, Check, Loader2, UserPlus, Users, X } from "lucide-react";
 import { Button, Modal } from "../ui/primitives";
 import { useToast } from "../ui/toast";
+import { shareVia } from "@/lib/share-sync";
 import { api, type Item } from "@/lib/api";
 
 type Shares = { shares: { id: string; username: string; createdAt: string }[]; recent: string[] };
@@ -82,7 +83,7 @@ export function SharePeopleDialog({
     if (!key || !username.trim()) return;
     setBusy(true);
     try {
-      const r = await api<{ username: string }>(key, { method: "POST", json: { username: username.trim() } });
+      const r = await shareVia(key, username.trim());
       await mutate(key);
       onChanged?.();
       setName("");

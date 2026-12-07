@@ -12,6 +12,10 @@ const schema = z.object({
   kdfSalt: z.string().min(16).max(100),
   kdfIterations: z.number().int().min(100_000).max(5_000_000),
   encVaultKey: z.string().min(20).max(500),
+  // end-to-end encryption keys, made in the browser (lib/content-key.ts); the private one wrapped with the password
+  encContentKey: z.string().min(20).max(500),
+  publicKey: z.string().min(40).max(300),
+  encPrivateKey: z.string().min(40).max(600),
 });
 
 export const POST = handler(async (req: Request) => {
@@ -33,6 +37,9 @@ export const POST = handler(async (req: Request) => {
       kdfSalt: body.kdfSalt,
       kdfIterations: body.kdfIterations,
       encVaultKey: body.encVaultKey,
+      encContentKey: body.encContentKey,
+      publicKey: body.publicKey,
+      encPrivateKey: body.encPrivateKey,
     },
   });
   await createSession(user.id, req.headers.get("user-agent"));

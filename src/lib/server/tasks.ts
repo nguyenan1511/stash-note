@@ -27,13 +27,11 @@ export const taskInclude = (viewerId?: string) =>
 
 type Row = Prisma.TaskGetPayload<{ include: ReturnType<typeof taskInclude> }> & { project?: { id: string; name: string; icon: string } };
 
-const firstLine = (s: string) => s.replace(/^:::[^\n]*\n?/gm, "").replace(/```[\w+#.-]*\n?/g, "").trim().split("\n")[0]?.slice(0, 80) ?? "";
-
 export const toYmd = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
 export const fromYmd = (s: string | null | undefined) => (s ? new Date(s + "T00:00:00Z") : s === null ? null : undefined);
 
-/** JSON shape sent to clients. Viewers only see notes that are also shared with them. */
-export function serializeTask(t: Row, viewer = false): Task {
+/** JSON shape sent to the owner. (People a task list is shared with get an encrypted copy instead.) */
+export function serializeTask(t: Row): Task {
   return {
     id: t.id,
     projectId: t.projectId,
@@ -53,12 +51,8 @@ export function serializeTask(t: Row, viewer = false): Task {
     resources: t.resources.map((r): TaskResource => {
       const base = { id: r.id, kind: r.kind as TaskResource["kind"], url: r.url, label: r.label, itemId: r.itemId, fileId: r.fileId, file: r.file };
       if (r.kind !== "item" || !r.item) return base;
-      const title = r.item.label || (r.item.type === "image" ? "Image" : firstLine(r.item.content)) || "Untitled";
-      if (!viewer) return { ...base, item: { id: r.item.id, type: r.item.type, label: r.item.label, content: r.item.content }, itemTitle: title };
-      const shared = "shares" in r.item && Array.isArray(r.item.shares) && r.item.shares.length > 0;
-      return shared
-        ? { ...base, item: { id: r.item.id, type: r.item.type, label: r.item.label, content: r.item.type === "image" ? "" : r.item.content }, itemTitle: title }
-        : { ...base, item: null, itemTitle: title, locked: true };
+      // label and content are ciphertext: the browser works out the note's title (see share-sync / task-detail)
+      return { ...base, item: { id: r.item.id, type: r.item.type, label: r.item.label, content: r.item.content } };
     }),
   };
 }

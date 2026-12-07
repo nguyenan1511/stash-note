@@ -8,6 +8,7 @@ import { MenuItem, Popover } from "../ui/primitives";
 import { Favicon } from "../link-meta";
 import { safeHref } from "@/lib/parse";
 import { groupNotes, matches, notePreview, noteTitle, shortDate, type GroupBy, type NoteRef } from "./model";
+import { FileImg } from "../file-img";
 
 export function NoteList({
   notes,
@@ -111,7 +112,7 @@ function NoteRow({ note, active, last, onClick }: { note: NoteRef; active: boole
           </div>
         </div>
         {note.kind === "item" && note.item.type === "image" && (
-          <img src={`/api/files/${note.item.content}`} alt="" loading="lazy" className="h-9 w-9 shrink-0 rounded-[6px] object-cover ring-1 ring-line" />
+          <FileImg id={note.item.content} alt="" loading="lazy" className="h-9 w-9 shrink-0 rounded-[6px] object-cover ring-1 ring-line" />
         )}
         {!active && !last && <span className="pointer-events-none absolute inset-x-2.5 -bottom-px h-px bg-line" />}
       </button>

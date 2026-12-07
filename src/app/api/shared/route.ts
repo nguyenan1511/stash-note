@@ -1,31 +1,25 @@
 import { db } from "@/lib/server/db";
 import { handler, json, requireUser } from "@/lib/server/http";
 
-/** Notes other people shared with me (read-only). */
+/**
+ * Notes other people shared with me (read-only). The note itself is in `$share`: a copy encrypted for me by the
+ * owner's browser, which mine opens with my private key (lib/e2e.ts). The server can't read it.
+ */
 export const GET = handler(async () => {
   const u = await requireUser();
   const shares = await db.itemShare.findMany({
-    where: { userId: u.id },
+    where: { userId: u.id, NOT: { data: "" } },
     orderBy: { createdAt: "desc" },
-    select: {
-      createdAt: true,
-      owner: { select: { username: true } },
-      item: { select: { id: true, type: true, label: true, content: true, section: true, updatedAt: true, project: { select: { name: true, icon: true } } } },
-    },
+    select: { createdAt: true, data: true, wrapped: true, owner: { select: { username: true } }, item: { select: { id: true, type: true, updatedAt: true } } },
   });
   return json(
     shares.map((s) => ({
       id: s.item.id,
       type: s.item.type,
-      label: s.item.label,
-      // list preview only — the full content is fetched when the note is opened
-      preview: s.item.type === "image" ? "" : s.item.content.slice(0, 200),
-      fileId: s.item.type === "image" ? s.item.content : null,
-      section: s.item.section,
       updatedAt: s.item.updatedAt,
       sharedAt: s.createdAt,
       owner: s.owner.username,
-      project: s.item.project,
+      $share: { data: s.data, wrapped: s.wrapped },
     })),
   );
 });

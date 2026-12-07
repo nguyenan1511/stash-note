@@ -1,7 +1,8 @@
 import { db } from "@/lib/server/db";
 import { handler, HttpError, json, parse, requireUser } from "@/lib/server/http";
 import { ownTask, serializeTask, taskInclude } from "@/lib/server/tasks";
-import { LIMITS, resourceInput } from "@/lib/tasks";
+import { LIMITS } from "@/lib/tasks";
+import { resourceSealed } from "@/lib/server/sealed";
 
 /** Attach a link, a note of the same project, or one of my uploaded files. Returns the updated task. */
 export const POST = handler(async (req: Request, { params }: { params: Promise<{ id: string }> }) => {
@@ -9,7 +10,7 @@ export const POST = handler(async (req: Request, { params }: { params: Promise<{
   const { id } = await params;
   const task = await ownTask(u.id, id);
   if (task.resources.length >= LIMITS.resources) throw new HttpError(400, `At most ${LIMITS.resources} resources per task`);
-  const r = await parse(req, resourceInput);
+  const r = await parse(req, resourceSealed);
   const last = await db.taskResource.findFirst({ where: { taskId: id }, orderBy: { position: "desc" }, select: { position: true } });
   const position = (last?.position ?? 0) + 1;
   if (r.kind === "link") {

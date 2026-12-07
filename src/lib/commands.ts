@@ -126,6 +126,16 @@ export function parseCommands(text: string): CommandInput[] {
  * How an imported row lands: the same command already saved → "same"; a saved command of the same kind and
  * name → "update" (e.g. a project's newer session id); otherwise "new".
  */
+/** What to send to /api/commands/import for a plan: the browser decides, as the server can't read the commands. */
+export function importBody(plan: ReturnType<typeof planImport>, existing: Pick<Command, "id" | "note">[]) {
+  const noteOf = new Map(existing.map((c) => [c.id, c.note]));
+  return {
+    creates: plan.filter((p) => p.action === "new").map((p) => p.row),
+    updates: plan.flatMap((p) => (p.action === "update" && p.id ? [{ ...p.row, id: p.id, note: p.row.note || noteOf.get(p.id) || "" }] : [])),
+    unchanged: plan.filter((p) => p.action === "same" || p.action === "dupe").length,
+  };
+}
+
 export function planImport(rows: CommandInput[], existing: Pick<Command, "id" | "kind" | "name" | "command" | "note">[]) {
   const byCommand = new Map(existing.map((c) => [c.command, c]));
   const byName = new Map(existing.map((c) => [c.kind + "\0" + c.name.toLowerCase(), c]));

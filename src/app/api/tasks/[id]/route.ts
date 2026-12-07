@@ -1,7 +1,7 @@
 import { db } from "@/lib/server/db";
 import { handler, json, parse, requireUser } from "@/lib/server/http";
 import { fromYmd, ownTask, serializeTask, taskInclude } from "@/lib/server/tasks";
-import { taskInput } from "@/lib/tasks";
+import { taskSealed } from "@/lib/server/sealed";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -9,7 +9,7 @@ export const PATCH = handler(async (req: Request, { params }: Ctx) => {
   const u = await requireUser();
   const { id } = await params;
   const cur = await ownTask(u.id, id);
-  const data = await parse(req, taskInput.partial());
+  const data = await parse(req, taskSealed.partial());
   const t = await db.task.update({
     where: { id },
     data: {

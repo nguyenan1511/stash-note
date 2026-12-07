@@ -11,6 +11,7 @@ import { api, type Project } from "@/lib/api";
 import { PROJECT_COLORS } from "@/lib/validation";
 import { iconKey, LOGO_PREFIX, logoId, PROJECT_ICON_KEYS, ProjectIcon } from "./project-icon";
 import { makeLogo } from "@/lib/image";
+import { useFileUrl } from "./file-img";
 
 const ICONS = PROJECT_ICON_KEYS;
 const PENDING = "logo:new"; // a picked logo that uploads when the form is saved
@@ -41,7 +42,8 @@ export function ProjectDialog({ open, onClose, project }: { open: boolean; onClo
   useEffect(() => () => { if (logo) URL.revokeObjectURL(logo.url); }, [logo]);
 
   const savedLogo = project && logoId(project.icon) && !dropSaved ? project.icon : null;
-  const logoSrc = logo?.url ?? (savedLogo ? `/api/files/${logoId(savedLogo)}` : null);
+  const savedLogoUrl = useFileUrl(savedLogo ? logoId(savedLogo) : null);
+  const logoSrc = logo?.url ?? (savedLogo ? savedLogoUrl : null);
   const usingLogo = icon === PENDING || !!logoId(icon);
 
   async function pick(file?: File | null) {

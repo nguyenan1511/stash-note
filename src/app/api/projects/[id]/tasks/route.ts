@@ -2,7 +2,7 @@ import { db } from "@/lib/server/db";
 import { handler, HttpError, json, parse, requireUser } from "@/lib/server/http";
 import { rateLimit } from "@/lib/server/rate-limit";
 import { fromYmd, ownProject, serializeTask, taskInclude, taskOrder } from "@/lib/server/tasks";
-import { taskInput } from "@/lib/tasks";
+import { taskSealed } from "@/lib/server/sealed";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -23,7 +23,7 @@ export const POST = handler(async (req: Request, { params }: Ctx) => {
   const { id } = await params;
   await ownProject(u.id, id);
   if (!rateLimit(`task:${u.id}`, 120, 60_000)) throw new HttpError(429, "Too many tasks at once, slow down");
-  const data = await parse(req, taskInput);
+  const data = await parse(req, taskSealed);
   // New tasks go to the top of their group.
   const first = await db.task.findFirst({ where: { projectId: id }, orderBy: { position: "asc" }, select: { position: true } });
   const t = await db.task.create({

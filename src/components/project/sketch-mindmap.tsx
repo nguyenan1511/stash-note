@@ -15,6 +15,7 @@ import { ProjectIcon } from "../project-icon";
 import {
   BooksAndCoffee, Bulb, CheckBox, CloudShape, CurvedArrow, DoodleIcon, LaptopFrame, Padlock, PaperClip, SmallArrow, Target, Tick, Warn,
 } from "./doodles";
+import { FileImg } from "../file-img";
 
 /* ================================================================== */
 /* Icon guessing (generic icons only — no brand logos)                 */
@@ -526,7 +527,7 @@ export function SketchMindmap({
             <button onClick={() => setLightbox(null)} className="ml-auto grid h-10 w-10 place-items-center rounded-full hover:bg-white/10" aria-label="Close"><X size={20} /></button>
           </div>
           <div className="flex min-h-0 flex-1 items-center justify-center p-4">
-            <img src={`/api/files/${lightbox.content}`} alt={lightbox.label} className="max-h-full max-w-full rounded-lg object-contain" onClick={(e) => e.stopPropagation()} />
+            <FileImg id={lightbox.content} alt={lightbox.label} className="max-h-full max-w-full rounded-lg object-contain" onClick={(e) => e.stopPropagation()} />
           </div>
         </div>
       )}
@@ -695,7 +696,7 @@ function Polaroids({ images, onImage }: { images: Item[]; onImage: (i: Item) => 
     <div className="grid grid-cols-3 gap-x-3 gap-y-4 pt-4">
       {images.map((img, i) => (
         <button key={img.id} onClick={() => onImage(img)} style={{ rotate: `${[-2, 1.5, 1, -1.5, 2][i % 5]}deg` }} className="tape relative bg-white p-1.5 pb-0.5 text-left shadow-[0_6px_14px_-6px_rgba(0,0,0,0.35)] transition hover:z-10 hover:scale-[1.04]">
-          <img src={`/api/files/${img.content}`} alt={img.label} loading="lazy" className="aspect-[4/3] w-full object-cover" />
+          <FileImg id={img.content} alt={img.label} loading="lazy" className="aspect-[4/3] w-full object-cover" />
           <span className="block truncate px-0.5 py-0.5 text-center font-hand text-[13px] text-ink">{img.label || "screenshot"}</span>
         </button>
       ))}
@@ -710,7 +711,7 @@ function Screens({ images, onImage }: { images: Item[]; onImage: (i: Item) => vo
     <div className="flex flex-wrap items-end gap-6">
       <button onClick={() => onImage(first)} className="relative w-[260px] shrink-0 transition hover:-translate-y-0.5" title={first.label || "Screenshot"}>
         <LaptopFrame className="h-auto w-full" />
-        <img src={`/api/files/${first.content}`} alt={first.label} className="absolute left-[13.5%] top-[8.5%] h-[67%] w-[73%] rounded-[2px] object-cover" />
+        <FileImg id={first.content} alt={first.label} className="absolute left-[13.5%] top-[8.5%] h-[67%] w-[73%] rounded-[2px] object-cover" />
         <span className="mt-1 block text-center font-hand text-[15px] text-ink">{first.label || "screenshot"}</span>
       </button>
       {rest.length > 0 && (
