@@ -13,6 +13,7 @@ import { deriveKeys, KDF_ITERATIONS, randomSalt, rewrapVaultKey } from "@/lib/cr
 import { rewrapAccountKeys } from "@/lib/content-key";
 import { setPreviews, usePreviews } from "@/lib/privacy";
 import { ServerView } from "@/components/server-view";
+import { PasskeySettings } from "@/components/passkey-ui";
 
 export default function SettingsPage() {
   const { data: me } = useSWR<Me>("/api/me", { refreshInterval: 0 });
@@ -127,6 +128,7 @@ export default function SettingsPage() {
           <a href="/security" className="mt-3 block text-[13px] font-medium text-fg/80 hover:underline">How it works, and its limits →</a>
         </section>
 
+        <PasskeySettings className={card} h2={h2} />
         <PrivacySettings className={card} h2={h2} />
 
         <section className={card}>

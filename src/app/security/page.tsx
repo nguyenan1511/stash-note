@@ -46,6 +46,7 @@ export default function SecurityPage() {
         <li>Each text field is encrypted with the content key before upload; each file gets its own random key. The server rejects any write of these fields that isn&apos;t ciphertext.</li>
         <li>After you sign in, the keys are kept in this browser as <i>non-extractable</i> keys (usable by the page, unreadable as bytes) until you sign out.</li>
         <li>Sharing: your browser encrypts a copy for the other person with a fresh key, wrapped with their public key. Only their private key opens it. When you edit, your browser refreshes the copy.</li>
+        <li>Optional fingerprint / Face ID unlock: a passkey on your device (WebAuthn PRF) releases a secret only after it checks it&apos;s you; your keys are stored encrypted with it. Stash never sees your fingerprint or that secret, and your password keeps working.</li>
       </ol>
 
       <H>Check it yourself</H>

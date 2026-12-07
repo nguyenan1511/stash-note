@@ -8,6 +8,7 @@ import { Favicon } from "./link-meta";
 import { Button, Field, Input, Modal, Textarea } from "./ui/primitives";
 import { useCopy, useToast } from "./ui/toast";
 import { useVault } from "./vault-context";
+import { PasskeyUnlockButton } from "./passkey-ui";
 import { api, secretKind, type Project, type Secret, type SecretKind, type VaultEntry, type VaultRecord } from "@/lib/api";
 import { decryptJson, encryptJson, generatePassword } from "@/lib/crypto";
 import { parseCredential } from "@/lib/credentials";
@@ -82,6 +83,7 @@ export function UnlockCard({ compact }: { compact?: boolean }) {
         </Button>
       </div>
       {error && <p className="mt-2 text-sm text-danger">{error}</p>}
+      <PasskeyUnlockButton className="mt-2" />
     </form>
   );
 }

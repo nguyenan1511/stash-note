@@ -8,7 +8,7 @@ export class ApiError extends Error {
 // End-to-end encryption happens here, for every request (lib/e2e.ts): private fields are encrypted before they are
 // sent, and everything encrypted in a response is decrypted before it reaches the UI. Pass `raw: true` to skip
 // decrypting (the "What the server sees" view).
-const PLAIN_ROUTES = /^\/api\/(auth|me|vault)(\/|$)/;
+const PLAIN_ROUTES = /^\/api\/(auth|me|vault|passkeys)(\/|$)/;
 
 export async function api<T = unknown>(url: string, init?: RequestInit & { json?: unknown; raw?: boolean }): Promise<T> {
   const { json, raw, ...rest } = init ?? {};

@@ -39,6 +39,7 @@ model User {
   taskSharesReceived TaskListShare[] @relation("TaskSharesReceived")
   commands           Command[]
   savedMedia         SavedMedia[]
+  passkeys           Passkey[]
 }
 
 model Session {
@@ -248,4 +249,23 @@ model SavedMedia {
   createdAt DateTime @default(now())
 
   @@index([userId, watched, createdAt])
+}
+
+/// Unlock with fingerprint / Face ID (WebAuthn PRF). The passkey gives the browser a secret only after the user
+/// verifies; the account's keys are stored here encrypted with a key derived from it. The server never sees it.
+model Passkey {
+  id             String    @id @default(cuid())
+  userId         String
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  credentialId   String // base64url, as the authenticator reports it
+  name           String    @default("")
+  salt           String // PRF input (base64)
+  wrappedVault   String // vault key, AES-GCM with the PRF-derived key ("iv.ct")
+  wrappedContent String    @default("") // content key, same
+  wrappedPrivate String    @default("") // sharing private key (PKCS8), same
+  createdAt      DateTime  @default(now())
+  lastUsedAt     DateTime?
+
+  @@unique([userId, credentialId])
+  @@index([userId])
 }
