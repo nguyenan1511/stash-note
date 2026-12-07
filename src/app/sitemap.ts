@@ -7,5 +7,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${SITE_URL}/vi`, changeFrequency: "weekly", priority: 1, alternates: { languages: { en: `${SITE_URL}/` } } },
     { url: `${SITE_URL}/login`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${SITE_URL}/security`, changeFrequency: "monthly", priority: 0.5 },
+    { url: `${SITE_URL}/tour`, changeFrequency: "monthly", priority: 0.7, alternates: { languages: { vi: `${SITE_URL}/vi/tour` } } },
+    { url: `${SITE_URL}/vi/tour`, changeFrequency: "monthly", priority: 0.7, alternates: { languages: { en: `${SITE_URL}/tour` } } },
   ];
 }
