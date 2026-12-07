@@ -117,10 +117,66 @@ function splitCode(value: string, offset: number, counter: { n: number }): (Text
 }
 
 /**
+ * Long links alone on their line: can the icon sit inside the text (the line pushed 2 characters right) without the
+ * line wrapping into a different number of rows than in the textarea? Measured in a hidden copy with the same font
+ * and width. Tried in order, first match wins: as is; giving the 2 characters back after the link's end; tightening
+ * the letter spacing by 2–4 characters in total (a few % per character on a line long enough to wrap); breaking the
+ * link at any character, possibly slightly tightened. Only this drawing changes — the caret's line is always exact.
+ * Absent: nothing keeps the row count, so the icon stays in the margin.
+ */
+type Fit = { margin?: boolean; tight?: number; anywhere?: boolean };
+const FITS: Fit[] = [{}, { margin: true }, { tight: 2 }, { tight: 3 }, { tight: 4 }, { anywhere: true }, { anywhere: true, tight: 1 }, { anywhere: true, tight: 2 }];
+const FIT_STYLE = (fit: Fit, len: number): React.CSSProperties => ({
+  ...(fit.margin && { marginRight: "-2ch" }),
+  ...(fit.tight && { letterSpacing: `calc(-${fit.tight}ch / ${len})` }),
+  ...(fit.anywhere && { wordBreak: "break-all" as const }),
+});
+const cssOf = (st: React.CSSProperties) =>
+  [st.marginRight && `margin-right:${st.marginRight}`, st.letterSpacing && `letter-spacing:${st.letterSpacing}`, st.wordBreak && `word-break:${st.wordBreak}`].filter(Boolean).join(";");
+
+function linkFits(value: string, cols: number, back: HTMLElement): Map<number, Fit> {
+  const out = new Map<number, Fit>();
+  const lines: { at: number; text: string }[] = [];
+  let at = 0;
+  for (const line of value.split("\n")) {
+    const first = line.length + 2 >= cols ? tokenize(line)[0] : undefined;
+    if (first?.type === "link" && /^\s*$/.test(line.slice(first.value.length))) lines.push({ at, text: line });
+    at += line.length + 1;
+  }
+  if (!lines.length) return out;
+  const probe = document.createElement("div");
+  probe.className = TYPO;
+  probe.setAttribute("aria-hidden", "true");
+  Object.assign(probe.style, { position: "absolute", visibility: "hidden", left: "0", top: "0", width: `${back.clientWidth}px` });
+  back.appendChild(probe);
+  const icon = '<span style="display:inline-block;width:2ch;height:1em"></span>';
+  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  for (const l of lines) {
+    probe.textContent = l.text;
+    const plain = probe.offsetHeight;
+    const link = tokenize(l.text)[0];
+    for (const fit of FITS) {
+      probe.innerHTML = `${icon}<span style="${cssOf(FIT_STYLE(fit, link.value.length))}">${esc(l.text)}</span>`;
+      // same number of rows, and the link still starts on the icon's row (not pushed below, leaving the icon alone)
+      const [ic, tx] = probe.children;
+      const sameRow = Math.abs(ic.getBoundingClientRect().bottom - (tx.getClientRects()[0]?.bottom ?? Infinity)) < 8;
+      if (probe.offsetHeight === plain && sameRow) {
+        out.set(l.at, fit);
+        break;
+      }
+    }
+  }
+  probe.remove();
+  return out;
+}
+
+const sameMap = (a: Map<number, Fit>, b: Map<number, Fit>) => a.size === b.size && [...a].every(([k, v]) => b.get(k) === v);
+
+/**
  * What the backdrop needs to place link icons inside the text: how many characters fit on a line, and which line
  * holds the caret (that line is drawn exactly like the textarea, so the caret sits where you see it).
  */
-const LineCtx = createContext<{ cols: number; caretLine: number | null }>({ cols: 0, caretLine: null });
+const LineCtx = createContext<{ cols: number; caretLine: number | null; wrapped: Map<number, Fit> }>({ cols: 0, caretLine: null, wrapped: new Map() });
 
 /**
  * Where a link's favicon can go without moving any character (the backdrop must stay aligned with the textarea):
@@ -145,7 +201,7 @@ function LinkIcon({ href, spot }: { href: string; spot: "gutter" | "bullet" | "s
 }
 
 function InlineLayer({ text, base }: { text: string; base: number }) {
-  const { cols, caretLine } = useContext(LineCtx);
+  const { cols, caretLine, wrapped } = useContext(LineCtx);
   const parts = text.split(/(`[^`\n]+`)/g);
   let seen = "";
   // the bullet "- " right before a link that shows its icon there: hidden (same width, just transparent)
@@ -184,15 +240,25 @@ function InlineLayer({ text, base }: { text: string; base: number }) {
           }
           let spot = iconSpot(before);
           const at = before.length;
-          // A link that starts its line gets its icon inside the text column, pushing the line 2 characters right —
-          // only while the caret is elsewhere, and only when the line still fits on one row, so no wrapping (and
-          // no line below) moves. Longer lines keep the icon in the margin; the caret's line shows none.
+          // A link that starts its line gets its icon inside the text column, pushing the line 2 characters right,
+          // while the caret is elsewhere (the caret's line is drawn exactly like the textarea, with no icon). The
+          // number of rows must not change, or every line below would drift from the textarea:
+          //  - a line that still fits on one row is always safe;
+          //  - a long link alone on its line is measured (linkFits): it moves in only if it still wraps into the
+          //    same number of rows, sometimes by giving the 2 characters back at its end. Otherwise: margin.
           let inline = false;
+          let fitStyle: React.CSSProperties | undefined;
           if (spot === "gutter") {
-            const end = text.indexOf("\n", at);
-            const len = (end < 0 ? text.length : end) - at;
+            const nl = text.indexOf("\n", at);
+            const end = nl < 0 ? text.length : nl;
+            const len = end - at;
+            const fit = wrapped.get(base + at);
             if (caretLine === base + at) spot = null;
             else if (cols > 0 && len + 2 < cols) inline = true;
+            else if (fit !== undefined) {
+              inline = true;
+              fitStyle = FIT_STYLE(fit, t.value.length);
+            }
           }
           return (
             <span key={`${i}-${j}`}>
@@ -207,6 +273,7 @@ function InlineLayer({ text, base }: { text: string; base: number }) {
               <span
                 data-href={t.href}
                 className={clsx("text-[#2563eb] underline decoration-[#2563eb]/40 underline-offset-[3px] dark:text-[#60a5fa] dark:decoration-[#60a5fa]/40", spot && !inline && "relative")}
+                style={fitStyle}
               >
                 {spot && !inline && <LinkIcon href={t.href} spot={spot} />}
                 {t.value}
@@ -358,6 +425,9 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
   const [rawFence, setRawFence] = useState<number | null>(null);
   const [caretLine, setCaretLine] = useState<number | null>(null);
   const [cols, setCols] = useState(0);
+  const [wrapped, setWrapped] = useState<Map<number, Fit>>(() => new Map());
+  const valueRef = useRef(value);
+  valueRef.current = value;
   const rulerRef = useRef<HTMLSpanElement>(null);
   const [menu, setMenu] = useState<{ key: number; kind: "lang" | "more" } | null>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -424,7 +494,12 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
     if (!wrap || !back) return;
     const W = wrap.getBoundingClientRect();
     const ch = (rulerRef.current?.getBoundingClientRect().width ?? 0) / 10;
-    setCols(ch > 0 ? Math.floor(back.clientWidth / ch) : 0);
+    const nCols = ch > 0 ? Math.floor(back.clientWidth / ch) : 0;
+    setCols(nCols);
+    if (!wholeCode && nCols > 0) {
+      const next = linkFits(valueRef.current, nCols, back);
+      setWrapped((cur) => (sameMap(cur, next) ? cur : next));
+    }
     const byKey = new Map(codePieces(piecesRef.current).map((x) => [String(x.key), x]));
     const colorByKey = new Map(piecesRef.current.filter((x): x is Color => x.kind === "color").map((x) => [String(x.key), x]));
     setColors(
@@ -444,10 +519,11 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
         return [{ key: p.key, top: r.top - W.top, height: r.height, label: langDisplay(p.kind === "fence" ? p.lang : p.lang, code), code, fenced: p.kind === "fence" }];
       }),
     );
-  }, []);
+  }, [wholeCode]);
   useLayoutEffect(() => {
     measure();
   }, [pieces, measure]);
+
   useEffect(() => {
     const ro = new ResizeObserver(measure);
     if (wrapRef.current) ro.observe(wrapRef.current);
@@ -697,7 +773,7 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
         {wholeCode ? (
           <CodeText code={value} lang="" fg={theme.fg} />
         ) : (
-          <LineCtx.Provider value={{ cols, caretLine: readOnly ? null : caretLine }}>
+          <LineCtx.Provider value={{ cols, caretLine: readOnly ? null : caretLine, wrapped }}>
             {pieces.map((p) =>
               p.kind === "color" ? (
                 <ColorLayer key={`c${p.key}`} p={p} dark={dark} rawFence={rawFence} theme={theme} />
