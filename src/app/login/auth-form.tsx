@@ -3,11 +3,12 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import clsx from "clsx";
-import { ArrowRight, Check, Eye, EyeOff, KeyRound, Loader2, X } from "lucide-react";
+import { ArrowRight, Check, Eye, EyeOff, Fingerprint, KeyRound, Loader2, X } from "lucide-react";
 import { useVault } from "@/components/vault-context";
 import { api, type Me } from "@/lib/api";
 import { createVaultKey, deriveKeys, KDF_ITERATIONS, randomSalt, unwrapVaultKey } from "@/lib/crypto";
 import { ensureContentKey, newAccountKeys, rememberAccountKeys } from "@/lib/content-key";
+import { biometricName, enrollPasskey, markPasskeyOffered, shouldOfferPasskey } from "@/lib/passkey";
 import type { AuthCopy } from "./auth-copy";
 
 type Mode = "login" | "register";
@@ -49,7 +50,16 @@ export function AuthForm({ c, initialMode = "login" }: { c: AuthCopy; initialMod
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [avail, setAvail] = useState<Avail>({ state: "idle", msg: "" });
+  // after a successful sign-in / sign-up: offer fingerprint / Face ID unlock for this device (the password is at hand)
+  const [offer, setOffer] = useState<string | null>(null);
   const isRegister = mode === "register";
+
+  const enter = () => {
+    setPassword("");
+    setConfirm("");
+    router.replace("/projects");
+    router.refresh();
+  };
 
   // Live "is this username free?" while signing up (debounced).
   useEffect(() => {
@@ -93,6 +103,7 @@ export function AuthForm({ c, initialMode = "login" }: { c: AuthCopy; initialMod
       if (password !== confirm) return setError(c.mismatch);
     }
     setBusy(true);
+    let userId = "";
     try {
       if (isRegister) {
         const salt = randomSalt();
@@ -104,7 +115,8 @@ export function AuthForm({ c, initialMode = "login" }: { c: AuthCopy; initialMod
           json: { username, authHash, kdfSalt: salt, kdfIterations: KDF_ITERATIONS, encVaultKey, encContentKey: content.encContentKey, publicKey: content.publicKey, encPrivateKey: content.encPrivateKey },
         });
         setKey(vaultKey);
-        await rememberAccountKeys((await api<Me>("/api/me")).id, content);
+        userId = (await api<Me>("/api/me")).id;
+        await rememberAccountKeys(userId, content);
       } else {
         const pre = await api<{ salt: string; iterations: number }>("/api/auth/prelogin", { method: "POST", json: { identifier: username } });
         const { authHash, masterKey } = await deriveKeys(password, pre.salt, pre.iterations);
@@ -112,14 +124,21 @@ export function AuthForm({ c, initialMode = "login" }: { c: AuthCopy; initialMod
         const me = await api<Me>("/api/me");
         setKey(await unwrapVaultKey(masterKey, me.encVaultKey));
         await ensureContentKey(masterKey, me);
+        userId = me.id;
       }
-      router.replace("/projects");
-      router.refresh();
+      if (await shouldOfferPasskey(userId)) {
+        setOffer(userId);
+        setBusy(false);
+        return;
+      }
+      enter();
     } catch (err) {
       setError(err instanceof Error ? err.message : c.failed);
       setBusy(false);
     }
   }
+
+  if (offer) return <TouchIdOffer c={c.touchId} password={password} userId={offer} onDone={enter} />;
 
   return (
     <section className="mx-auto w-full max-w-[400px] animate-pop lg:mx-0 lg:justify-self-end">
@@ -274,6 +293,65 @@ export function AuthForm({ c, initialMode = "login" }: { c: AuthCopy; initialMod
           {c.switch[mode][1]}
         </button>
       </p>
+    </section>
+  );
+}
+
+/** "Unlock with Touch ID next time?" — right after signing in, so the password doesn't have to be typed again. */
+function TouchIdOffer({ c, password, userId, onDone }: { c: AuthCopy["touchId"]; password: string; userId: string; onDone: () => void }) {
+  const [bio, setBio] = useState("Touch ID");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => setBio(biometricName()), []);
+  const fill = (s: string) => s.replace("{bio}", bio);
+
+  async function turnOn() {
+    setBusy(true);
+    setError("");
+    try {
+      await enrollPasskey(password);
+      onDone();
+    } catch (e) {
+      const err = e as Error;
+      setError(err.name === "NotAllowedError" ? c.cancelled : err.message);
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="mx-auto w-full max-w-[400px] animate-pop lg:mx-0 lg:justify-self-end">
+      <div className="rounded-[24px] border border-fg/[0.1] bg-pane-solid/80 p-6 text-center shadow-[0_30px_80px_-40px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:p-7">
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-fg/[0.06]">
+          <Fingerprint size={26} />
+        </span>
+        <h2 className="mt-4 text-[20px] font-semibold tracking-[-0.02em]">{fill(c.title)}</h2>
+        <p className="mt-2 text-[14px] leading-relaxed text-fg/60">{c.sub}</p>
+        {error && (
+          <p role="alert" className="mt-3 text-[13px] text-danger">
+            {error}
+          </p>
+        )}
+        <button
+          type="button"
+          onClick={turnOn}
+          disabled={busy}
+          className="press mt-5 flex h-11 w-full items-center justify-center gap-2 rounded-full bg-fg text-[15px] font-semibold text-bg hover:bg-fg/90 disabled:opacity-60"
+        >
+          {busy ? <Loader2 size={16} className="animate-spin" /> : <Fingerprint size={16} />} {fill(c.on)}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            markPasskeyOffered(userId);
+            onDone();
+          }}
+          disabled={busy}
+          className="mt-2 h-10 w-full rounded-full text-[14px] font-medium text-fg/60 hover:text-fg"
+        >
+          {c.later}
+        </button>
+        <p className="mt-1 text-[12px] text-fg/40">{c.later2}</p>
+      </div>
     </section>
   );
 }

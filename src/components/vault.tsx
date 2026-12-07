@@ -83,7 +83,7 @@ export function UnlockCard({ compact }: { compact?: boolean }) {
         </Button>
       </div>
       {error && <p className="mt-2 text-sm text-danger">{error}</p>}
-      <PasskeyUnlockButton className="mt-2" />
+      <PasskeyUnlockButton className="mt-2" auto={!compact} />
     </form>
   );
 }

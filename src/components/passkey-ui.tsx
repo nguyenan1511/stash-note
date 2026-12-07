@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import useSWR, { mutate } from "swr";
 import clsx from "clsx";
 import { Fingerprint, Trash2 } from "lucide-react";
@@ -8,7 +8,7 @@ import { api } from "@/lib/api";
 import { biometricName, enrollPasskey, passkeySupported, unlockWithPasskey, type StoredPasskey } from "@/lib/passkey";
 import { Button, Input } from "./ui/primitives";
 import { useToast } from "./ui/toast";
-import { useVault } from "./vault-context";
+import { lockedByHandRecently, useVault } from "./vault-context";
 
 const KEY = "/api/passkeys";
 
@@ -27,36 +27,62 @@ function useBioName() {
   return n;
 }
 
-/** "Unlock with Touch ID" — shown only when this browser can do it and the account has a passkey set up. */
-export function PasskeyUnlockButton({ className, onUnlocked }: { className?: string; onUnlocked?: () => void }) {
+// One automatic prompt per lock: if the user dismisses it, they get the button, not another prompt.
+let autoTried = false;
+
+/**
+ * "Unlock with Touch ID" — shown only when this browser can do it and the account has a passkey set up.
+ * With `auto`, the Touch ID prompt opens by itself (once per page load, not right after the user pressed Lock). Where
+ * the browser insists on a click first (sometimes Safari), that attempt fails quietly and the button stays.
+ */
+export function PasskeyUnlockButton({ className, onUnlocked, auto }: { className?: string; onUnlocked?: () => void; auto?: boolean }) {
   const supported = useSupported();
   const { data } = useSWR<StoredPasskey[]>(supported ? KEY : null);
   const { setKey } = useVault();
   const bio = useBioName();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  if (!supported || !data?.length) return null;
+  const ready = !!supported && !!data?.length;
+
+  const run = useCallback(
+    async (quiet: boolean) => {
+      setBusy(true);
+      setError("");
+      try {
+        setKey(await unlockWithPasskey());
+        autoTried = false; // the next time it locks (e.g. after 15 minutes), ask again by itself
+        onUnlocked?.();
+      } catch (e) {
+        const err = e as Error;
+        // an automatic attempt that was dismissed or blocked: just leave the button there
+        if (!quiet) setError(err.name === "NotAllowedError" ? "Cancelled — try again or use your password" : err.message);
+      } finally {
+        setBusy(false);
+      }
+    },
+    [setKey, onUnlocked],
+  );
+
+  useEffect(() => {
+    if (!auto || !ready || autoTried || lockedByHandRecently()) return;
+    const go = () => {
+      if (autoTried || document.visibilityState !== "visible") return;
+      autoTried = true;
+      void run(true);
+    };
+    if (document.visibilityState === "visible" && document.hasFocus()) {
+      const t = setTimeout(go, 150);
+      return () => clearTimeout(t);
+    }
+    // in a background tab: wait until the user comes to it
+    window.addEventListener("focus", go, { once: true });
+    return () => window.removeEventListener("focus", go);
+  }, [auto, ready, run]);
+
+  if (!ready) return null;
   return (
     <div className={className}>
-      <Button
-        type="button"
-        variant="secondary"
-        loading={busy}
-        className="w-full"
-        onClick={async () => {
-          setBusy(true);
-          setError("");
-          try {
-            setKey(await unlockWithPasskey());
-            onUnlocked?.();
-          } catch (e) {
-            const err = e as Error;
-            setError(err.name === "NotAllowedError" ? "Cancelled — try again or use your password" : err.message);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
+      <Button type="button" variant="secondary" loading={busy} className="w-full" onClick={() => run(false)}>
         {!busy && <Fingerprint size={16} />} Unlock with {bio}
       </Button>
       {error && <p className="mt-2 text-center text-[13px] text-danger">{error}</p>}

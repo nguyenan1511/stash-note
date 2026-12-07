@@ -7,6 +7,10 @@ import { api, type Me } from "@/lib/api";
 
 const AUTO_LOCK_MS = 15 * 60_000;
 
+/** When the user last pressed Lock — so Touch ID doesn't pop up again right after (components/passkey-ui.tsx). */
+let lockedByHand = 0;
+export const lockedByHandRecently = () => Date.now() - lockedByHand < 60_000;
+
 type VaultCtx = {
   key: CryptoKey | null;
   setKey: (k: CryptoKey | null) => void;
@@ -24,7 +28,10 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
   const [key, setKey] = useState<CryptoKey | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const lock = useCallback(() => setKey(null), []);
+  const lock = useCallback(() => {
+    lockedByHand = Date.now();
+    setKey(null);
+  }, []);
 
   const unlock = useCallback(async (password: string) => {
     const me = await api<Me>("/api/me");

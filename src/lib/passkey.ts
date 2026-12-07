@@ -129,6 +129,7 @@ export async function enrollPasskey(password: string): Promise<StoredPasskey> {
     },
   });
   [vaultRaw, contentRaw, pkcs8].forEach((x) => x.fill(0));
+  markPasskeyOffered(me.id);
   return stored;
 }
 
@@ -157,6 +158,22 @@ export async function unlockWithPasskey(): Promise<CryptoKey> {
   }
   api(`/api/passkeys/${pk.id}`, { method: "PATCH" }).catch(() => {});
   return vaultKey;
+}
+
+/** Asked once per device and account whether to turn it on (at sign-in) — not again after a yes or a no. */
+const OFFER = (userId: string) => `stash:touchid-offered:${userId}`;
+export const markPasskeyOffered = (userId: string) => {
+  try {
+    localStorage.setItem(OFFER(userId), "1");
+  } catch {}
+};
+export async function shouldOfferPasskey(userId: string) {
+  try {
+    if (localStorage.getItem(OFFER(userId))) return false;
+  } catch {
+    return false;
+  }
+  return passkeySupported();
 }
 
 /** Short, friendly name for the platform's verification ("Touch ID", "Face ID"…). */

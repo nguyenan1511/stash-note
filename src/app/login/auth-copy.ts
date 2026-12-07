@@ -34,6 +34,14 @@ export const AUTH_COPY = {
       ],
       secure: { t: "End-to-end encrypted vault", d: "Your password never leaves this device. We only store data we can't read." },
     },
+    touchId: {
+      title: "Unlock with {bio} next time?",
+      sub: "Open your vault and notes on this device with a touch instead of typing your password. Your fingerprint never leaves the device, and your password keeps working.",
+      on: "Turn on {bio}",
+      later: "Not now",
+      later2: "You can turn it on any time in Settings.",
+      cancelled: "Cancelled — try again, or choose Not now.",
+    },
   },
   vi: {
     home: "/vi",
@@ -65,6 +73,14 @@ export const AUTH_COPY = {
         { t: "Ghi lại tình trạng", d: "Cần làm, đang làm, xong — kèm ghi chú mới nhất — cho từng dự án." },
       ],
       secure: { t: "Vault mã hoá đầu-cuối", d: "Mật khẩu không rời khỏi máy này. Chúng tôi chỉ lưu dữ liệu mà chính mình không đọc được." },
+    },
+    touchId: {
+      title: "Lần sau mở bằng {bio}?",
+      sub: "Mở vault và ghi chú trên máy này chỉ bằng một chạm, không cần gõ mật khẩu. Vân tay không bao giờ rời khỏi máy, và mật khẩu vẫn dùng được như cũ.",
+      on: "Bật {bio}",
+      later: "Để sau",
+      later2: "Bạn có thể bật bất cứ lúc nào trong Cài đặt.",
+      cancelled: "Đã huỷ — thử lại, hoặc chọn Để sau.",
     },
   },
 } as const;

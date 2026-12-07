@@ -79,7 +79,7 @@ export function UnlockScreen({ username }: { username: string }) {
         <Button type="submit" variant="primary" className="mt-4 w-full" disabled={!password} loading={busy}>
           Unlock
         </Button>
-        <PasskeyUnlockButton className="mt-2" />
+        <PasskeyUnlockButton className="mt-2" auto />
         <button type="button" onClick={signOut} className="mt-3 w-full text-center text-[13px] text-muted hover:text-fg">
           Sign out
         </button>
