@@ -116,12 +116,49 @@ function splitCode(value: string, offset: number, counter: { n: number }): (Text
   return out;
 }
 
+/**
+ * Where a link's favicon can go without moving any character (the backdrop must stay aligned with the textarea):
+ * in the left gutter when the link starts its line, over a "- " / "* " bullet in front of it (the bullet is hidden),
+ * or over two or more spaces before it. Anywhere else there's no free room, so no icon.
+ */
+function iconSpot(before: string): "gutter" | "bullet" | "space" | null {
+  const line = before.slice(before.lastIndexOf("\n") + 1);
+  if (line === "") return "gutter";
+  if (/^\s*[-*•]\s$/.test(line)) return "bullet";
+  if (/\s{2,}$/.test(line)) return "space";
+  return null;
+}
+
+// pinned to the link's first line (a wrapped link's box spans several lines, so 50% would land between them)
+function LinkIcon({ href, spot }: { href: string; spot: "gutter" | "bullet" | "space" }) {
+  return (
+    <span aria-hidden className={clsx("absolute top-[0.66em] flex -translate-y-1/2", spot === "gutter" ? "right-[calc(100%+4px)]" : "right-[calc(100%+3px)]")}>
+      <Favicon url={href} size={13} />
+    </span>
+  );
+}
+
 function InlineLayer({ text }: { text: string }) {
   const parts = text.split(/(`[^`\n]+`)/g);
+  let seen = "";
+  // the bullet "- " right before a link that shows its icon there: hidden (same width, just transparent)
+  const hideBullet = (value: string, next?: { type: string }) => {
+    if (next?.type !== "link") return null;
+    const m = /(^|\n)(\s*)([-*•])(\s)$/.exec(value);
+    if (!m) return null;
+    const cut = value.length - 2;
+    return (
+      <>
+        {value.slice(0, cut)}
+        <span className="text-transparent">{value.slice(cut)}</span>
+      </>
+    );
+  };
   return (
     <>
       {parts.map((p, i) => {
         if (/^`[^`\n]+`$/.test(p)) {
+          seen += p;
           return (
             <span key={i} className="rounded-[4px] bg-[#e06c75]/10 shadow-[0_0_0_2px_rgba(224,108,117,0.10)] dark:bg-[#e06c75]/15">
               <span className="text-[#e06c75]/45">`</span>
@@ -130,15 +167,26 @@ function InlineLayer({ text }: { text: string }) {
             </span>
           );
         }
-        return tokenize(p).map((t, j) =>
-          t.type === "link" ? (
-            <span key={`${i}-${j}`} data-href={t.href} className="text-[#2563eb] underline decoration-[#2563eb]/40 underline-offset-[3px] dark:text-[#60a5fa] dark:decoration-[#60a5fa]/40">
+        const toks = tokenize(p);
+        return toks.map((t, j) => {
+          const before = seen;
+          seen += t.value;
+          if (t.type !== "link") {
+            const isBullet = /^\s*[-*•]\s$/.test((before + t.value).slice((before + t.value).lastIndexOf("\n") + 1));
+            return <span key={`${i}-${j}`}>{isBullet ? hideBullet(t.value, toks[j + 1]) ?? t.value : t.value}</span>;
+          }
+          const spot = iconSpot(before);
+          return (
+            <span
+              key={`${i}-${j}`}
+              data-href={t.href}
+              className={clsx("text-[#2563eb] underline decoration-[#2563eb]/40 underline-offset-[3px] dark:text-[#60a5fa] dark:decoration-[#60a5fa]/40", spot && "relative")}
+            >
+              {spot && <LinkIcon href={t.href} spot={spot} />}
               {t.value}
             </span>
-          ) : (
-            <span key={`${i}-${j}`}>{t.value}</span>
-          ),
-        );
+          );
+        });
       })}
     </>
   );

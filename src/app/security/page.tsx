@@ -70,6 +70,7 @@ export default function SecurityPage() {
         <li><b>You trust the code the site sends.</b> As with any web app, a changed server could send changed code. Matching the build number to the public source helps; it isn&apos;t a guarantee.</li>
         <li><b>A compromised device</b> (malware, a malicious browser extension) can see what you see.</li>
         <li><b>Link previews</b> (off by default): when you turn them on, the server opens the link to fetch its title, so it sees that address.</li>
+        <li><b>Site icons</b> next to links load straight from that site (for public https sites), not through Stash — so that site sees your IP address when the icon loads, like when you open the link.</li>
         <li><b>Google Sheets import</b>: the sheet is fetched through the server once, then encrypted in your browser before it is saved.</li>
         <li><b>Data from before encryption</b> is encrypted automatically the next time you open the app; database backups made before that may keep the old plain copy for a few days until they expire.</li>
         <li><b>Metadata</b> listed above (dates, sizes, counts, status) is visible to the server.</li>

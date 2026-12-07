@@ -152,7 +152,7 @@ function PrivacySettings({ className, h2 }: { className: string; h2: string }) {
         <input type="checkbox" checked={on} onChange={(e) => setPreviews(e.target.checked)} className="mt-0.5 h-4 w-4 accent-[var(--color-accent,currentColor)]" />
         <span>
           <b className="text-fg">Show titles and thumbnails for links</b> on this device. To get them, Stash&apos;s server opens the link for you — so it sees
-          that address while it does (nothing is stored). Off: links show just their site name, and YouTube thumbnails load straight from YouTube.
+          that address while it does (nothing is stored). Off: links show just their site name. Either way, YouTube thumbnails and site icons load straight from that site, never through Stash.
         </span>
       </label>
     </section>

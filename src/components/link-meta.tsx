@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import useSWR from "swr";
 import clsx from "clsx";
 import { api } from "@/lib/api";
@@ -42,10 +43,46 @@ function shortLink(href: string) {
   }
 }
 
+/**
+ * The site's own /favicon.ico, loaded by the browser straight from that site — Stash's server never sees the
+ * address. Only for public https sites: http would be blocked as mixed content, and asking an intranet / local
+ * address from a public page makes browsers prompt for local-network access.
+ */
+export function directFavicon(url: string): string | null {
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:") return null;
+    const h = u.hostname;
+    if (!h.includes(".") || h.startsWith("[") || /^\d+(\.\d+){3}$/.test(h) || /\.(local|localhost|internal|lan|home|corp|test)$/.test(h)) return null;
+    return `${u.origin}/favicon.ico`;
+  } catch {
+    return null;
+  }
+}
+
+const brokenIcons = new Set<string>();
+
 export function Favicon({ url, size = 16, className }: { url: string; size?: number; className?: string }) {
   const { data } = useLinkMeta(url);
-  if (data?.icon) {
-    return <img src={data.icon} alt="" width={size} height={size} className={clsx("shrink-0 rounded-[3px] object-contain", className)} style={{ width: size, height: size }} />;
+  const src = data?.icon || directFavicon(url);
+  const [, rerender] = useState(0);
+  if (src && !brokenIcons.has(src)) {
+    return (
+      <img
+        src={src}
+        alt=""
+        width={size}
+        height={size}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+        onError={() => {
+          brokenIcons.add(src);
+          rerender((n) => n + 1);
+        }}
+        className={clsx("max-w-none shrink-0 rounded-[3px] object-contain", className)}
+        style={{ width: size, height: size }}
+      />
+    );
   }
   // Monochrome letter tile while loading / when a site has no reachable favicon.
   return (
