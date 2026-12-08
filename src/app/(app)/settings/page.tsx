@@ -165,7 +165,7 @@ function PrivacySettings({ className, h2 }: { className: string; h2: string }) {
 /** Light / Warm / Dark, each shown as a tiny window in its own colours. Saved on this device. */
 const THEME_PREVIEW: Record<Theme, { bg: string; pane: string; line: string; fg: string; accent: string; hint: string }> = {
   light: { bg: "#ffffff", pane: "#f4f4f5", line: "rgba(0,0,0,0.1)", fg: "#0a0a0a", accent: "#0a0a0a", hint: "White, black accent" },
-  warm: { bg: "#f6f2e7", pane: "#fcfaf4", line: "rgba(76,56,24,0.14)", fg: "#2b2620", accent: "#b5572a", hint: "Ivory paper, orange accent — easy on the eyes" },
+  warm: { bg: "#e4e0d6", pane: "#f3f1ea", line: "rgba(58,48,30,0.12)", fg: "#2a2722", accent: "#c15f3c", hint: "Soft paper, terracotta accent — easy on the eyes" },
   dark: { bg: "#000000", pane: "#161616", line: "rgba(255,255,255,0.12)", fg: "#fafafa", accent: "#fafafa", hint: "Black" },
 };
 

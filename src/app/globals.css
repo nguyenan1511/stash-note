@@ -68,28 +68,32 @@
 /* ---------- Warm (light variant): ivory paper instead of white, orange accent ----------
    Softer than pure white for long sessions; same layout, only the tokens change. */
 .warm {
-  --bg: #f6f2e7;
-  --panel: rgba(253, 251, 245, 0.72);
-  --elevated: #fcfaf4;
-  --line: rgba(76, 56, 24, 0.12);
-  --fg: #2b2620;
-  --muted: #6b6255;
-  --faint: #938878;
-  --accent: #b5572a;
-  --on-accent: #fffaf2;
-  --accent-soft: rgba(181, 87, 42, 0.12);
-  --danger: #c4261d;
-  --notes-accent: #2b2620;
-  --notes-sel: rgba(181, 87, 42, 0.15);
-  --pane: rgba(252, 250, 244, 0.92);
-  --pane-solid: #fcfaf4;
+  /* Low-glare paper, Claude-desktop feel. Three layers, each a step lighter, all low in saturation (a warm grey,
+     not yellow): stone canvas → oat chrome (sidebar / header glass) → parchment reading pane. Ink is a soft
+     espresso, not black, so text contrast stays high (~13:1) without the harsh black-on-white glare. One accent:
+     terracotta, used sparingly. */
+  --bg: #e4e0d6;
+  --panel: rgba(240, 237, 229, 0.74);
+  --elevated: #f6f4ee;
+  --line: rgba(58, 48, 30, 0.11);
+  --fg: #2a2722;
+  --muted: #69635a;
+  --faint: #928b80;
+  --accent: #c15f3c;
+  --on-accent: #fffaf5;
+  --accent-soft: rgba(193, 95, 60, 0.11);
+  --danger: #b8322a;
+  --notes-accent: #2a2722;
+  --notes-sel: rgba(193, 95, 60, 0.12);
+  --pane: rgba(243, 241, 234, 0.94);
+  --pane-solid: #f3f1ea;
 
-  --glass: rgba(252, 249, 242, 0.72);
-  --glass-strong: rgba(252, 250, 244, 0.9);
-  --glass-border: rgba(76, 56, 24, 0.1);
-  --glass-hairline: rgba(76, 56, 24, 0.03);
-  --glass-hi: rgba(255, 253, 247, 0.9);
-  --glass-shadow: 0 1px 2px rgba(76, 56, 24, 0.05), 0 6px 20px rgba(76, 56, 24, 0.05);
+  --glass: rgba(238, 235, 227, 0.78);
+  --glass-strong: rgba(246, 244, 238, 0.94);
+  --glass-border: rgba(58, 48, 30, 0.09);
+  --glass-hairline: rgba(58, 48, 30, 0.03);
+  --glass-hi: rgba(250, 248, 243, 0.7);
+  --glass-shadow: 0 1px 2px rgba(58, 48, 30, 0.05), 0 8px 24px rgba(58, 48, 30, 0.06);
   color-scheme: light;
 }
 
