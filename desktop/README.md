@@ -31,7 +31,7 @@ npm run dist:win   # → dist/Stash-windows-setup.exe (builds on a Mac too, no W
 ## Releasing a new version
 1. Bump `version` in `package.json` (e.g. 0.1.1).
 2. `npm run release` — builds macOS + Windows and uploads to `s3://stashnote-downloads/desktop/` with the AWS
-   credentials in `~/.aws` (IAM user limited to that bucket).
+   credentials in `~/.aws` (IAM user limited to that bucket), then deletes `dist/` (about 1.5 GB) — the files live in S3.
 
 The bucket is private except `desktop/*`, which anyone can read. File names have no version, so
 https://stashnote.space/download always links to the newest build. Next to them, `latest.yml` (Windows) and

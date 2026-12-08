@@ -13,7 +13,7 @@
     "dist:mac": "electron-builder --mac",
     "dist:win": "electron-builder --win",
     "dist:linux": "electron-builder --linux",
-    "release": "electron-builder --mac --win --publish always"
+    "release": "electron-builder --mac --win --publish always && rm -rf dist"
   },
   "build": {
     "appId": "space.stashnote.desktop",
