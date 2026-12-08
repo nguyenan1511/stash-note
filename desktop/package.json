@@ -1,7 +1,7 @@
 {
   "name": "stash-desktop",
   "productName": "Stash",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Stash desktop app — the web app in its own window, with a global shortcut",
   "main": "src/main.js",
   "private": true,
