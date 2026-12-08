@@ -7,15 +7,19 @@ materials on top. Where this section conflicts with the base spec, **this sectio
 
 ### 1. Monochrome canvas (replaces Apple's photography & Action Blue)
 Background is only **white `#ffffff` (light) / black `#000000` (dark)** — no gradients, no colour accents.
+A third theme, **Warm**, swaps white for ivory paper `#f6f2e7` (surfaces `#fcfaf4`, ink `#2b2620`, warm hairlines
+`rgba(76,56,24,0.12)`) and makes the accent **burnt orange `#b5572a`** (active tab, selected row, ⌘K highlight, focus) —
+the only theme where the accent is a colour. Themes cycle Light → Warm → Dark from the sidebar / header button, or pick
+one in Settings → Appearance; saved per device (`localStorage.theme`, class `warm` / `dark` on `<html>`).
 - Accent = ink: `#0a0a0a` light / `#fafafa` dark, with `--on-accent` for text on it (primary buttons, active tab,
   menu hover). Only `--danger` keeps a colour, plus each project's own colour: it tints only that project's icon (and the soft tile behind it) — sidebar, project cards, project header, ⌘K, shortcuts, task chips; the chrome itself stays monochrome.
 
 ### 2. Minimal glass (frosted, neutral)
-| Token | Light | Dark |
-|---|---|---|
-| `glass` | `rgba(255,255,255,0.70)` + 1px `rgba(0,0,0,0.08)` + whisper shadow | `rgba(255,255,255,0.045)` + 1px `rgba(255,255,255,0.10)` |
-| `glass-strong` (modals, menus) | `rgba(255,255,255,0.88)` | `rgba(22,22,22,0.90)` |
-| filter | `saturate(180%) blur(20px)` | same |
+| Token | Light | Warm | Dark |
+|---|---|---|---|
+| `glass` | `rgba(255,255,255,0.70)` + 1px `rgba(0,0,0,0.08)` + whisper shadow | `rgba(252,249,242,0.72)` + 1px `rgba(76,56,24,0.10)` | `rgba(255,255,255,0.045)` + 1px `rgba(255,255,255,0.10)` |
+| `glass-strong` (modals, menus) | `rgba(255,255,255,0.88)` | `rgba(252,250,244,0.90)` | `rgba(22,22,22,0.90)` |
+| filter | `saturate(180%) blur(20px)` | same | same |
 - Radii: cards/panels 16–18px, rows 8–10px, actions pill. Press = `scale(0.95)`.
 - Note: anything `position: fixed` must not live inside a `.glass` element (backdrop-filter creates a containing
   block) — portal it to `<body>`.

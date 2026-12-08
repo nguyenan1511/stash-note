@@ -65,6 +65,34 @@
   color-scheme: light;
 }
 
+/* ---------- Warm (light variant): ivory paper instead of white, orange accent ----------
+   Softer than pure white for long sessions; same layout, only the tokens change. */
+.warm {
+  --bg: #f6f2e7;
+  --panel: rgba(253, 251, 245, 0.72);
+  --elevated: #fcfaf4;
+  --line: rgba(76, 56, 24, 0.12);
+  --fg: #2b2620;
+  --muted: #6b6255;
+  --faint: #938878;
+  --accent: #b5572a;
+  --on-accent: #fffaf2;
+  --accent-soft: rgba(181, 87, 42, 0.12);
+  --danger: #c4261d;
+  --notes-accent: #2b2620;
+  --notes-sel: rgba(181, 87, 42, 0.15);
+  --pane: rgba(252, 250, 244, 0.92);
+  --pane-solid: #fcfaf4;
+
+  --glass: rgba(252, 249, 242, 0.72);
+  --glass-strong: rgba(252, 250, 244, 0.9);
+  --glass-border: rgba(76, 56, 24, 0.1);
+  --glass-hairline: rgba(76, 56, 24, 0.03);
+  --glass-hi: rgba(255, 253, 247, 0.9);
+  --glass-shadow: 0 1px 2px rgba(76, 56, 24, 0.05), 0 6px 20px rgba(76, 56, 24, 0.05);
+  color-scheme: light;
+}
+
 .dark {
   --bg: #000000;
   --panel: rgba(255, 255, 255, 0.05);

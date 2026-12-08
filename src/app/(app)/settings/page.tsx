@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import useSWR, { mutate } from "swr";
-import { KeyRound, Link2, Settings, ShieldCheck, Smartphone, UserRound } from "lucide-react";
+import { KeyRound, Link2, Palette, Settings, ShieldCheck, Smartphone, UserRound } from "lucide-react";
+import clsx from "clsx";
+import { setTheme, THEME_LABEL, THEMES, useTheme, type Theme } from "@/lib/theme";
 import { PageFrame } from "@/components/page-frame";
 import { ShortcutSettings } from "@/components/shortcut-settings";
 import { Button, Field, Input } from "@/components/ui/primitives";
@@ -128,6 +130,7 @@ export default function SettingsPage() {
           <a href="/security" className="mt-3 block text-[13px] font-medium text-fg/80 hover:underline">How it works, and its limits →</a>
         </section>
 
+        <AppearanceSettings className={card} h2={h2} />
         <PasskeySettings className={card} h2={h2} />
         <PrivacySettings className={card} h2={h2} />
 
@@ -155,6 +158,56 @@ function PrivacySettings({ className, h2 }: { className: string; h2: string }) {
           that address while it does (nothing is stored). Off: links show just their site name. Either way, YouTube thumbnails and site icons load straight from that site, never through Stash.
         </span>
       </label>
+    </section>
+  );
+}
+
+/** Light / Warm / Dark, each shown as a tiny window in its own colours. Saved on this device. */
+const THEME_PREVIEW: Record<Theme, { bg: string; pane: string; line: string; fg: string; accent: string; hint: string }> = {
+  light: { bg: "#ffffff", pane: "#f4f4f5", line: "rgba(0,0,0,0.1)", fg: "#0a0a0a", accent: "#0a0a0a", hint: "White, black accent" },
+  warm: { bg: "#f6f2e7", pane: "#fcfaf4", line: "rgba(76,56,24,0.14)", fg: "#2b2620", accent: "#b5572a", hint: "Ivory paper, orange accent — easy on the eyes" },
+  dark: { bg: "#000000", pane: "#161616", line: "rgba(255,255,255,0.12)", fg: "#fafafa", accent: "#fafafa", hint: "Black" },
+};
+
+function AppearanceSettings({ className, h2 }: { className: string; h2: string }) {
+  const current = useTheme();
+  return (
+    <section className={className}>
+      <h2 className={h2}><Palette size={16} /> Appearance</h2>
+      <p className="mt-1 text-[13px] text-muted">Saved on this device. The button next to your name cycles through them too.</p>
+      <div role="radiogroup" aria-label="Theme" className="mt-4 grid grid-cols-3 gap-2.5">
+        {THEMES.map((t) => {
+          const p = THEME_PREVIEW[t];
+          const on = current === t;
+          return (
+            <button
+              key={t}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              title={p.hint}
+              onClick={() => setTheme(t)}
+              className={clsx("press rounded-[12px] p-1.5 text-left ring-offset-2 ring-offset-bg transition", on ? "ring-2 ring-accent" : "ring-1 ring-line hover:ring-fg/25")}
+            >
+              <span className="block overflow-hidden rounded-[8px] border" style={{ background: p.bg, borderColor: p.line }}>
+                <span className="flex h-[58px] gap-1.5 p-1.5">
+                  <span className="w-[30%] rounded-[5px] p-1" style={{ background: p.pane }}>
+                    <span className="block h-1.5 w-full rounded-full" style={{ background: p.accent, opacity: 0.9 }} />
+                    <span className="mt-1 block h-1 w-3/4 rounded-full" style={{ background: p.fg, opacity: 0.25 }} />
+                    <span className="mt-1 block h-1 w-2/3 rounded-full" style={{ background: p.fg, opacity: 0.25 }} />
+                  </span>
+                  <span className="flex-1 rounded-[5px] p-1.5" style={{ background: p.pane }}>
+                    <span className="block h-1.5 w-2/3 rounded-full" style={{ background: p.fg, opacity: 0.8 }} />
+                    <span className="mt-1.5 block h-1 w-full rounded-full" style={{ background: p.fg, opacity: 0.2 }} />
+                    <span className="mt-1 block h-1 w-5/6 rounded-full" style={{ background: p.fg, opacity: 0.2 }} />
+                  </span>
+                </span>
+              </span>
+              <span className="mt-1.5 block px-0.5 text-[13px] font-medium">{THEME_LABEL[t]}</span>
+            </button>
+          );
+        })}
+      </div>
     </section>
   );
 }

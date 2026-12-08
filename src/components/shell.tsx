@@ -8,7 +8,7 @@ import { usePathname, useRouter } from "next/navigation";
 import useSWR, { useSWRConfig } from "swr";
 import { projectKeys, warm } from "@/lib/nav";
 import clsx from "clsx";
-import { FolderKanban, KeyRound, ListTodo, LogOut, Menu, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Sun, X, Lock, Pin, SquareTerminal, Users, MonitorPlay } from "lucide-react";
+import { FolderKanban, KeyRound, ListTodo, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, X, Lock, Pin, SquareTerminal, Users, MonitorPlay } from "lucide-react";
 import { toggleUiPref } from "@/lib/ui-prefs";
 import { api, type Me, type Project, type SharedNote } from "@/lib/api";
 import { isMac, matches, targetHref } from "@/lib/shortcuts";
@@ -21,6 +21,7 @@ import { CommandPalette } from "./command-palette";
 import { ProjectDialog } from "./project-dialog";
 import { ProjectIcon } from "./project-icon";
 import { usePageTitle } from "./page-title";
+import { ThemeToggle } from "./theme-toggle";
 
 export function Shell({ username, children }: { username: string; children: React.ReactNode }) {
   const pathname = usePathname();
@@ -199,22 +200,6 @@ function Sidebar({ username, rail, onSearch, onNewProject }: { username: string;
     const g = (openTasks ?? []).map((t) => dueGroup(t, todayStr));
     return { n: g.filter((x) => x === "overdue" || x === "today").length, overdue: g.includes("overdue") };
   }, [openTasks, todayStr]);
-  const [dark, setDark] = useState(false);
-  useEffect(() => setDark(document.documentElement.classList.contains("dark")), []);
-
-  const toggleTheme = () => {
-    const next = !dark;
-    setDark(next);
-    const root = document.documentElement;
-    root.classList.add("theme-switching");
-    root.classList.toggle("dark", next);
-    // re-enable transitions after the new colours have painted
-    requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("theme-switching")));
-    try {
-      localStorage.setItem("theme", next ? "dark" : "light");
-    } catch {}
-  };
-
   const logout = async () => {
     lock();
     await forgetContentKey();
@@ -333,9 +318,7 @@ function Sidebar({ username, rail, onSearch, onNewProject }: { username: string;
         <div className={clsx("mt-1.5 flex items-center gap-2 px-1", r("rail:flex-col rail:gap-1 rail:px-0"))}>
           <div title={username} className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-fg text-[13px] font-semibold uppercase text-bg">{username[0]}</div>
           <span className={clsx("truncate text-[13px] font-medium", r("rail:hidden"))}>{username}</span>
-          <button onClick={toggleTheme} title="Light / dark" className={clsx("press ml-auto grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-fg/[0.06] hover:text-fg", r("rail:ml-0"))} aria-label="Toggle theme">
-            {dark ? <Sun size={15} /> : <Moon size={15} />}
-          </button>
+          <ThemeToggle size={15} className={clsx("ml-auto !h-8 !w-8 !text-muted hover:!text-fg", r("rail:ml-0"))} />
           <button onClick={logout} className="press grid h-8 w-8 place-items-center rounded-full text-muted hover:bg-fg/[0.06] hover:text-danger" aria-label="Sign out">
             <LogOut size={15} />
           </button>
