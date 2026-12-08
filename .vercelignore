@@ -7,3 +7,5 @@ prisma/*.db*
 .next
 node_modules
 public/excalidraw-assets
+# Desktop app (Electron) is built separately
+desktop

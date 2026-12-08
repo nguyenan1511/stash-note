@@ -7,8 +7,8 @@ export type Lang = "en" | "vi";
 type Card = { t: string; d: string };
 
 export type LandingCopy = {
-  nav: { features: string; tour: string; tourHref: string; security: string; signIn: string; getStarted: string; theme: string; otherLang: string; otherHref: string; signInHref: string; registerHref: string };
-  hero: { badge: string; h1: [string, string]; sub: string; cta: string; signIn: string; fine: string; search: string };
+  nav: { features: string; tour: string; tourHref: string; download: string; downloadHref: string; security: string; signIn: string; getStarted: string; theme: string; otherLang: string; otherHref: string; signInHref: string; registerHref: string };
+  hero: { badge: string; h1: [string, string]; sub: string; cta: string; signIn: string; fine: string; desktop: string; search: string };
   demo: { paste: string; saved: string; copied: string; notes: string };
   how: { eyebrow: string; title: string; steps: [Card, Card, Card] };
   features: {
@@ -30,7 +30,7 @@ export type LandingCopy = {
 
 export const COPY: Record<Lang, LandingCopy> = {
   en: {
-    nav: { features: "Features", tour: "Screenshots", tourHref: "/tour", security: "Security", signIn: "Sign in", getStarted: "Get started", theme: "Toggle dark mode", otherLang: "Tiếng Việt", otherHref: "/vi", signInHref: "/login", registerHref: "/login?mode=register" },
+    nav: { features: "Features", tour: "Screenshots", tourHref: "/tour", download: "Desktop app", downloadHref: "/download", security: "Security", signIn: "Sign in", getStarted: "Get started", theme: "Toggle dark mode", otherLang: "Tiếng Việt", otherHref: "/vi", signInHref: "/login", registerHref: "/login?mode=register" },
     hero: {
       badge: "End-to-end encrypted · we can't read your notes",
       h1: ["Save it once.", "Find it in a second."],
@@ -38,6 +38,7 @@ export const COPY: Record<Lang, LandingCopy> = {
       cta: "Create your free stash",
       signIn: "Sign in",
       fine: "Free · just a username and a password · no email needed",
+      desktop: "Also as an app for macOS and Windows →",
       search: "Search everything…",
     },
     demo: { paste: "Paste anything…", saved: "Saved", copied: "Copied: pnpm build && vercel --prod", notes: "Latest note" },
@@ -99,7 +100,7 @@ export const COPY: Record<Lang, LandingCopy> = {
   },
 
   vi: {
-    nav: { features: "Tính năng", tour: "Ảnh demo", tourHref: "/vi/tour", security: "Bảo mật", signIn: "Đăng nhập", getStarted: "Bắt đầu", theme: "Đổi giao diện sáng / tối", otherLang: "English", otherHref: "/", signInHref: "/login?lang=vi", registerHref: "/login?mode=register&lang=vi" },
+    nav: { features: "Tính năng", tour: "Ảnh demo", tourHref: "/vi/tour", download: "App máy tính", downloadHref: "/vi/download", security: "Bảo mật", signIn: "Đăng nhập", getStarted: "Bắt đầu", theme: "Đổi giao diện sáng / tối", otherLang: "English", otherHref: "/", signInHref: "/login?lang=vi", registerHref: "/login?mode=register&lang=vi" },
     hero: {
       badge: "Mã hoá đầu-cuối · chúng tôi không đọc được ghi chú của bạn",
       h1: ["Lưu một lần.", "Tìm trong một giây."],
@@ -107,6 +108,7 @@ export const COPY: Record<Lang, LandingCopy> = {
       cta: "Tạo stash miễn phí",
       signIn: "Đăng nhập",
       fine: "Miễn phí · chỉ cần username và mật khẩu · không cần email",
+      desktop: "Có cả app cho macOS và Windows →",
       search: "Tìm mọi thứ…",
     },
     demo: { paste: "Dán bất cứ thứ gì…", saved: "Đã lưu", copied: "Đã copy: pnpm build && vercel --prod", notes: "Ghi chú mới nhất" },

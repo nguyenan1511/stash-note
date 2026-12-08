@@ -1,0 +1,91 @@
+{
+  "name": "stash-desktop",
+  "productName": "Stash",
+  "version": "0.1.0",
+  "description": "Stash desktop app \u2014 the web app in its own window, with a global shortcut",
+  "main": "src/main.js",
+  "private": true,
+  "author": "Stash",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "dev": "STASH_URL=http://localhost:3000 electron .",
+    "dist:mac": "electron-builder --mac",
+    "dist:win": "electron-builder --win",
+    "dist:linux": "electron-builder --linux",
+    "release": "electron-builder --mac --win --publish always"
+  },
+  "build": {
+    "appId": "space.stashnote.desktop",
+    "productName": "Stash",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.productivity",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "artifactName": "Stash-mac-${arch}.${ext}"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "Stash-windows-setup.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage"
+      ],
+      "category": "Office",
+      "icon": "build/icon.png",
+      "artifactName": "Stash-linux.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    },
+    "publish": {
+      "provider": "s3",
+      "bucket": "stashnote-downloads",
+      "region": "ap-southeast-1",
+      "path": "desktop",
+      "acl": null
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.6.1",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  }
+}

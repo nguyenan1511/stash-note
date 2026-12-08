@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ClipboardPaste, Command, ListChecks, ShieldCheck } from "lucide-react";
 import { getUser } from "@/lib/server/auth";
+import { isDesktopApp } from "@/lib/server/desktop";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { AUTH_COPY, type AuthCopy } from "./auth-copy";
 import { AuthForm } from "./auth-form";
@@ -59,6 +60,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const lang = langParam === "vi" ? "vi" : "en";
   const c = AUTH_COPY[lang];
   const initialMode = mode === "register" ? "register" : "login";
+  const desktop = await isDesktopApp();
   const otherHref = initialMode === "register" ? `${c.otherLang.href}${c.otherLang.href.includes("?") ? "&" : "?"}mode=register` : c.otherLang.href;
 
   return (
@@ -70,9 +72,14 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       />
       <header className="relative pt-[env(safe-area-inset-top)]">
         <nav className="mx-auto flex h-12 w-full max-w-6xl items-center gap-1 px-5 sm:px-8">
-          <Link href={c.home} className="mr-auto flex items-center gap-2 text-[16px] font-semibold tracking-[-0.02em]">
-            <Logo /> Stash
-          </Link>
+          {desktop ? (
+            // desktop app: no landing page to go back to — the logo sits in the middle, above the form
+            <span className="mr-auto" />
+          ) : (
+            <Link href={c.home} className="mr-auto flex items-center gap-2 text-[16px] font-semibold tracking-[-0.02em]">
+              <Logo /> Stash
+            </Link>
+          )}
           <Link
             href={otherHref}
             hrefLang={lang === "vi" ? "en" : "vi"}
@@ -85,10 +92,21 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         </nav>
       </header>
 
-      <main className="relative mx-auto grid w-full max-w-6xl flex-1 items-center gap-12 px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-6 sm:px-8 lg:grid-cols-2 lg:gap-16">
-        <Side c={c} />
-        <AuthForm key={lang} c={c} initialMode={initialMode} />
-      </main>
+      {desktop ? (
+        // desktop app: just the form, centred
+        <main className="relative flex w-full flex-1 flex-col items-center justify-center px-5 pb-16">
+          <div className="mb-7 flex flex-col items-center gap-3">
+            <Logo size={52} />
+            <span className="text-[20px] font-semibold tracking-[-0.02em]">Stash</span>
+          </div>
+          <AuthForm key={lang} c={c} initialMode={initialMode} />
+        </main>
+      ) : (
+        <main className="relative mx-auto grid w-full max-w-6xl flex-1 items-center gap-12 px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-6 sm:px-8 lg:grid-cols-2 lg:gap-16">
+          <Side c={c} />
+          <AuthForm key={lang} c={c} initialMode={initialMode} />
+        </main>
+      )}
     </div>
   );
 }

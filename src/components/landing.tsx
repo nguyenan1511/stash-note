@@ -75,6 +75,7 @@ function Nav({ c, lang }: { c: LandingCopy; lang: Lang }) {
         <div className="ml-6 mr-auto hidden gap-0.5 text-[13.5px] text-fg/60 md:flex">
           <a href="#features" className="rounded-full px-3 py-1.5 hover:text-fg">{c.nav.features}</a>
           <Link href={c.nav.tourHref} className="rounded-full px-3 py-1.5 hover:text-fg">{c.nav.tour}</Link>
+          <Link href={c.nav.downloadHref} className="rounded-full px-3 py-1.5 hover:text-fg">{c.nav.download}</Link>
           <a href="#security" className="rounded-full px-3 py-1.5 hover:text-fg">{c.nav.security}</a>
         </div>
         <Link
@@ -123,6 +124,9 @@ function Hero({ c }: { c: LandingCopy }) {
             </Link>
           </div>
           <p {...reveal("up", 340)} className="mt-4 text-[12.5px] text-fg/45">{c.hero.fine}</p>
+          <Link {...reveal("up", 380)} href={c.nav.downloadHref} className="mt-1.5 inline-block text-[12.5px] text-fg/55 underline-offset-4 hover:text-fg hover:underline">
+            {c.hero.desktop}
+          </Link>
         </div>
         <div {...reveal("right", 200)}>
           <LandingDemo c={{ ...c.demo, steps: [c.how.steps[0].t, c.how.steps[1].t, c.how.steps[2].t], search: c.hero.search, tasks: c.features.status.t }} />
@@ -519,6 +523,7 @@ export function Landing({ lang = "en" }: { lang?: Lang }) {
           <span className="flex flex-wrap justify-center gap-5">
             <a href="#features" className="hover:text-fg">{c.nav.features}</a>
             <Link href={c.nav.tourHref} className="hover:text-fg">{c.nav.tour}</Link>
+            <Link href={c.nav.downloadHref} className="hover:text-fg">{c.nav.download}</Link>
             <Link href="/security" className="hover:text-fg">{c.nav.security}</Link>
             <Link href={c.nav.signInHref} className="hover:text-fg">{c.nav.signIn}</Link>
             <Link href={c.nav.otherHref} hrefLang={lang === "vi" ? "en" : "vi"} className="hover:text-fg">{c.nav.otherLang}</Link>

@@ -1,0 +1,31 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'" />
+    <title>Stash — offline</title>
+    <style>
+      :root { color-scheme: light dark; font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif; }
+      body { margin: 0; height: 100vh; display: grid; place-items: center; background: Canvas; color: CanvasText; }
+      main { text-align: center; max-width: 340px; padding: 24px; }
+      .logo { width: 44px; height: 44px; border-radius: 12px; background: CanvasText; margin: 0 auto 18px; }
+      h1 { font-size: 20px; margin: 0 0 8px; letter-spacing: -0.02em; }
+      p { margin: 0 0 20px; opacity: 0.6; font-size: 14px; line-height: 1.5; }
+      button { font: inherit; font-weight: 600; font-size: 14px; border: 0; border-radius: 999px; padding: 10px 20px; background: CanvasText; color: Canvas; cursor: pointer; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="logo"></div>
+      <h1>Can't reach Stash</h1>
+      <p>Check your internet connection. Your notes are safe on the server, encrypted.</p>
+      <button id="retry" autofocus>Try again</button>
+    </main>
+    <script>
+      const target = new URLSearchParams(location.search).get("url");
+      const retry = () => target && location.replace(target);
+      document.getElementById("retry").onclick = retry;
+      addEventListener("online", retry);
+    </script>
+  </body>
+</html>

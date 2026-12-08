@@ -139,7 +139,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-start justify-center p-3 pt-[12vh]">
       <div className="animate-fade absolute inset-0 bg-black/30 backdrop-blur-sm" onClick={onClose} />
-      <div className="glass-strong animate-pop relative w-full max-w-xl overflow-hidden rounded-[22px]">
+      <div role="dialog" aria-modal="true" aria-label="Search" className="glass-strong animate-pop relative w-full max-w-xl overflow-hidden rounded-[22px]">
         <div className="flex items-center gap-3 border-b border-line px-4">
           <Search size={18} className="text-faint" />
           <input
