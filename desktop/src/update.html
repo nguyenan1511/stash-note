@@ -1,0 +1,99 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:" />
+    <title>Update Stash</title>
+    <style>
+      :root { color-scheme: light dark; --fg: #1d1b18; --muted: #6b6560; --line: rgba(0,0,0,.1); --track: rgba(0,0,0,.08); --btn: #1d1b18; --on-btn: #fff; --bg: #fbfaf7; }
+      @media (prefers-color-scheme: dark) { :root { --fg: #f4f4f5; --muted: #a1a1aa; --line: rgba(255,255,255,.12); --track: rgba(255,255,255,.12); --btn: #f4f4f5; --on-btn: #111; --bg: #1b1b1d; } }
+      * { box-sizing: border-box; }
+      body { margin: 0; height: 100vh; background: var(--bg); color: var(--fg); font: 13.5px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; -webkit-user-select: none; user-select: none; }
+      main { height: 100%; display: flex; flex-direction: column; padding: 22px 24px 20px; }
+      .head { display: flex; gap: 14px; align-items: center; }
+      .logo { width: 44px; height: 44px; border-radius: 11px; background: var(--btn); display: grid; place-items: center; flex: none; }
+      .logo svg { width: 24px; height: 24px; }
+      h1 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+      p { margin: 2px 0 0; color: var(--muted); }
+      .bar { margin-top: 18px; height: 6px; border-radius: 99px; background: var(--track); overflow: hidden; }
+      .bar > i { display: block; height: 100%; width: 0; border-radius: 99px; background: var(--btn); transition: width .2s ease; }
+      .meta { margin-top: 7px; display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+      .actions { margin-top: auto; display: flex; justify-content: flex-end; gap: 8px; }
+      button { font: inherit; font-weight: 600; border-radius: 99px; padding: 7px 16px; cursor: pointer; border: 1px solid var(--line); background: transparent; color: var(--fg); }
+      button.primary { background: var(--btn); color: var(--on-btn); border-color: transparent; }
+      button:disabled { opacity: .5; cursor: default; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="head">
+        <div class="logo">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4" y="5" width="16" height="4" rx="1.6" fill="var(--on-btn)"/><rect x="5.5" y="10.5" width="13" height="9" rx="2.2" fill="var(--on-btn)"/><circle cx="12" cy="14" r="1.5" fill="var(--btn)"/><rect x="11.3" y="14.5" width="1.4" height="2.8" rx=".7" fill="var(--btn)"/></svg>
+        </div>
+        <div>
+          <h1 id="title">Checking for updates…</h1>
+          <p id="text"></p>
+        </div>
+      </div>
+      <div id="progress" hidden>
+        <div class="bar"><i id="fill"></i></div>
+        <div class="meta"><span id="amount"></span><span id="speed"></span></div>
+      </div>
+      <div class="actions">
+        <button id="later">Later</button>
+        <button id="go" class="primary">Download</button>
+      </div>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const mb = (b) => (b / 1048576).toFixed(b >= 10485760 ? 0 : 1) + " MB";
+      let phase = "idle";
+      function render(s) {
+        phase = s.phase;
+        const v = s.version ? "Stash " + s.version : "A new version";
+        $("progress").hidden = s.phase !== "downloading" && s.phase !== "ready";
+        $("later").hidden = false;
+        $("go").hidden = false;
+        $("go").disabled = false;
+        if (s.phase === "checking" || s.phase === "idle") {
+          $("title").textContent = "Checking for updates…"; $("text").textContent = "";
+          $("go").hidden = true; $("later").textContent = "Cancel";
+        } else if (s.phase === "available") {
+          $("title").textContent = v + " is available";
+          $("text").textContent = "You have " + s.current + ". Download it now?";
+          $("go").textContent = "Download"; $("later").textContent = "Later";
+        } else if (s.phase === "downloading") {
+          $("title").textContent = "Downloading " + v + "…";
+          $("text").textContent = "You can keep using Stash.";
+          const pct = Math.max(0, Math.min(100, s.percent || 0));
+          $("fill").style.width = pct + "%";
+          $("amount").textContent = s.total ? mb(s.transferred || 0) + " of " + mb(s.total) + " · " + Math.floor(pct) + "%" : "Starting…";
+          $("speed").textContent = s.bytesPerSecond ? mb(s.bytesPerSecond) + "/s" : "";
+          $("go").textContent = "Quit & Restart"; $("go").disabled = true; $("later").textContent = "Hide";
+        } else if (s.phase === "ready") {
+          $("title").textContent = v + " is ready";
+          $("text").textContent = "Quit and restart Stash to use the new version.";
+          $("fill").style.width = "100%"; $("amount").textContent = "Downloaded"; $("speed").textContent = "";
+          $("go").textContent = "Quit & Restart"; $("later").textContent = "Later";
+        } else if (s.phase === "uptodate") {
+          $("title").textContent = "Stash is up to date"; $("text").textContent = "Version " + s.current;
+          $("go").hidden = true; $("later").textContent = "OK";
+        } else if (s.phase === "error") {
+          $("title").textContent = "Couldn't update Stash"; $("text").textContent = s.message || "";
+          $("go").textContent = s.version ? "Try again" : "OK"; if (!s.version) $("later").hidden = true;
+          phase = s.version ? "available" : "error";
+        }
+      }
+      $("go").onclick = () => {
+        if (phase === "available") window.updater.download();
+        else if (phase === "ready") { $("go").disabled = true; window.updater.restart(); }
+        else window.updater.later();
+      };
+      $("later").onclick = () => window.updater.later();
+      addEventListener("keydown", (e) => { if (e.key === "Escape") window.updater.later(); });
+      window.updater.onState(render);
+      window.updater.state().then(render);
+    </script>
+  </body>
+</html>

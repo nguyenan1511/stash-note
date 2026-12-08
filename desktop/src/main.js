@@ -1,8 +1,8 @@
 // Stash desktop: the web app (stashnote.space) in its own window, plus a few things only a desktop app can do —
 // a global shortcut, a native menu, remembered window size. Nothing is stored here except the window position;
 // notes stay end-to-end encrypted by the web app exactly as in a browser.
-const { app, BrowserWindow, Menu, dialog, globalShortcut, shell, session } = require("electron");
-const { autoUpdater } = require("electron-updater");
+const { app, BrowserWindow, Menu, globalShortcut, shell, session } = require("electron");
+const { setupUpdates, checkForUpdatesNow } = require("./updater");
 const path = require("node:path");
 const fs = require("node:fs");
 
@@ -11,7 +11,6 @@ const ORIGIN = HOME.origin;
 const START = new URL("/projects", HOME).href; // signed-out users are sent on to /login by the site itself
 const QUICK_KEY = "Alt+CommandOrControl+K"; // from anywhere: bring Stash forward and open ⌘K search
 const isMac = process.platform === "darwin";
-const DOWNLOAD_PAGE = "https://stashnote.space/download";
 
 /** @type {BrowserWindow | null} */
 let win = null;
@@ -135,60 +134,6 @@ const go = (p) => () => {
   show();
   win.loadURL(new URL(p, HOME).href);
 };
-
-// ---- updates ----
-// The page itself is always the live site; this only updates the app shell (window, menu, shortcut).
-// Windows / Linux: download in the background, then offer to restart. macOS only installs updates for apps signed
-// with an Apple Developer ID; until Stash is, a Mac is told about the new version and sent to the download page.
-let manualCheck = false;
-function setupUpdates() {
-  if (!app.isPackaged) return;
-  autoUpdater.autoDownload = !isMac;
-  autoUpdater.autoInstallOnAppQuit = !isMac;
-  autoUpdater.on("update-available", async (info) => {
-    if (!isMac) return; // downloading; "update-downloaded" asks to restart
-    const { response } = await dialog.showMessageBox({
-      type: "info",
-      message: `Stash ${info.version} is available`,
-      detail: `You have ${app.getVersion()}. Download the new version and replace Stash in Applications.`,
-      buttons: ["Download", "Later"],
-      defaultId: 0,
-      cancelId: 1,
-    });
-    if (response === 0) openOutside(DOWNLOAD_PAGE);
-  });
-  autoUpdater.on("update-downloaded", async (info) => {
-    const { response } = await dialog.showMessageBox({
-      type: "info",
-      message: `Stash ${info.version} is ready`,
-      detail: "Restart Stash to finish updating.",
-      buttons: ["Restart now", "Later"],
-      defaultId: 0,
-      cancelId: 1,
-    });
-    if (response === 0) autoUpdater.quitAndInstall();
-  });
-  autoUpdater.on("update-not-available", () => {
-    if (manualCheck) dialog.showMessageBox({ type: "info", message: "Stash is up to date", detail: `Version ${app.getVersion()}` });
-    manualCheck = false;
-  });
-  autoUpdater.on("error", (err) => {
-    console.warn("update check failed:", err?.message);
-    if (manualCheck) dialog.showMessageBox({ type: "warning", message: "Couldn't check for updates", detail: "Check your internet connection and try again." });
-    manualCheck = false;
-  });
-  const check = () => autoUpdater.checkForUpdates().catch(() => {});
-  setTimeout(check, 10_000); // after launch, quietly
-  setInterval(check, 6 * 60 * 60 * 1000);
-}
-function checkForUpdatesNow() {
-  if (!app.isPackaged) {
-    dialog.showMessageBox({ type: "info", message: "Updates are checked only in the installed app" });
-    return;
-  }
-  manualCheck = true;
-  autoUpdater.checkForUpdates().catch(() => {});
-}
 
 function buildMenu() {
   /** @type {Electron.MenuItemConstructorOptions[]} */
