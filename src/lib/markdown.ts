@@ -1,3 +1,4 @@
+import { maskLocks } from "./inline-lock";
 // Minimal Discord/ClickUp-style code markup: ```lang fenced blocks``` and `inline code`.
 
 export type Block =
@@ -41,4 +42,4 @@ export function parseInline(text: string, base = 0): Inline[] {
 }
 
 /** Plain-text version for previews / search snippets. */
-export const stripMarkup = (s: string) => s.replace(/^:::[^\n]*\n?/gm, "").replace(/```[\w+#.-]*[ \t]*\n?/g, "").replace(/`([^`\n]+)`/g, "$1");
+export const stripMarkup = (s: string) => maskLocks(s).replace(/^:::[^\n]*\n?/gm, "").replace(/```[\w+#.-]*[ \t]*\n?/g, "").replace(/`([^`\n]+)`/g, "$1");

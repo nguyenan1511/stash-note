@@ -18,9 +18,12 @@ import { AutoCleanDialog } from "@/components/notes/auto-clean-dialog";
 import { ShareDialog } from "@/components/notes/share-dialog";
 import { NoteList } from "@/components/notes/note-list";
 import { NoteDetail } from "@/components/notes/note-detail";
-import { buildNotes, noteTitle, type GroupBy, type NoteRef } from "@/components/notes/model";
+import { buildNotes, noteTitle, secretRef, type GroupBy, type NoteRef } from "@/components/notes/model";
 import { api, type Item, type Project, type Secret, type VaultEntry } from "@/lib/api";
 import { encryptJson } from "@/lib/crypto";
+import { openAllLocks } from "@/lib/inline-lock";
+import { stripMarkup } from "@/lib/markdown";
+import { useVaultGate } from "@/components/notes/vault-gate";
 import { shrinkImage } from "@/lib/image";
 import { ProjectIcon, projectTile } from "@/components/project-icon";
 import { SharePeopleDialog } from "@/components/notes/share-dialog";
@@ -79,7 +82,8 @@ function Workspace() {
   const [sharing, setSharing] = useState<Item | null>(null);
   const [fresh, setFresh] = useState<string | null>(null);
   const [editingProject, setEditingProject] = useState(false);
-  const [confirm, setConfirm] = useState<null | { kind: "project" } | { kind: "note"; note: NoteRef }>(null);
+  const [confirm, setConfirm] = useState<null | { kind: "project" } | { kind: "note"; note: NoteRef } | { kind: "lock"; item: Item; now: { label: string; content: string } }>(null);
+  const lockGate = useVaultGate("Unlock to lock this note");
   const [secretDialog, setSecretDialog] = useState<{ entry?: VaultEntry; initial?: Partial<Secret> } | null>(null);
   const [importing, setImporting] = useState(false);
   const [sketchOpen, setSketchOpen] = useState(false);
@@ -262,6 +266,43 @@ function Workspace() {
     toast("Note deleted");
   }
 
+  /** Lock whole note: it moves into the vault as a locked note (encrypted with the vault key), then the item goes. */
+  async function lockNote(item: Item, now: { label: string; content: string }, confirmed = false) {
+    if (!confirmed && item._count?.shares) return setConfirm({ kind: "lock", item, now });
+    const k = await lockGate.need();
+    if (!k) return;
+    try {
+      const notes = await openAllLocks(k, now.content);
+      const title = now.label.trim() || stripMarkup(notes).trim().split("\n")[0]?.trim().slice(0, 80) || "Locked note";
+      const data = await encryptJson(k, { kind: "note", title, username: "", password: "", url: "", notes });
+      const rec = await api<{ id: string }>("/api/vault", { method: "POST", json: { data, projectId: id } });
+      await mutate("/api/vault");
+      mutate(url, (d?: Full) => d && { ...d, items: d.items.filter((i) => i.id !== item.id) }, false);
+      await api(`/api/items/${item.id}`, { method: "DELETE" });
+      refresh();
+      select(secretRef(rec.id));
+      toast("Note locked — open it with your password or Touch ID");
+    } catch (e) {
+      toast((e as Error).message, "error");
+      refresh();
+    }
+  }
+
+  /** Remove the lock from a locked note: it becomes an ordinary note again. */
+  async function unlockNote(entry: VaultEntry) {
+    try {
+      const it = await api<Item>(`${url}/items`, { method: "POST", json: { type: "text", label: entry.title, content: entry.notes, section: "" } });
+      await api(`/api/vault/${entry.id}`, { method: "DELETE" });
+      mutate("/api/vault");
+      await mutate(url);
+      mutate("/api/projects");
+      select(it.id);
+      toast("Lock removed");
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+  }
+
   async function deleteProject() {
     await api(url, { method: "DELETE" });
     mutate("/api/projects");
@@ -305,6 +346,8 @@ function Workspace() {
         onEditSecret={(entry) => setSecretDialog({ entry })}
         onAutoClean={(it) => setCleaning(it)}
         onShare={(it) => setSharing(it)}
+        onLockNote={(it, now) => void lockNote(it, now)}
+        onUnlockNote={(e) => void unlockNote(e)}
       />
     </section>
   );
@@ -476,7 +519,26 @@ function Workspace() {
       <SecretDialog open={!!secretDialog} onClose={() => setSecretDialog(null)} entry={secretDialog?.entry} initial={secretDialog?.initial} defaultProjectId={id} />
       <ImportDialog open={importing} onClose={() => setImporting(false)} onImport={importRows} vaultUnlocked={!!key} />
 
-      <Modal open={!!confirm} onClose={() => setConfirm(null)} title={confirm?.kind === "project" ? "Delete project?" : "Delete note?"}>
+      {lockGate.gate}
+      <Modal open={confirm?.kind === "lock"} onClose={() => setConfirm(null)} title="Lock this shared note?">
+        <p className="text-sm text-muted">
+          A locked note lives in your vault and can&apos;t be shared, so the people it&apos;s shared with will lose access to it.
+        </p>
+        <div className="mt-5 flex justify-end gap-2">
+          <Button onClick={() => setConfirm(null)}>Cancel</Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              const c = confirm;
+              setConfirm(null);
+              if (c?.kind === "lock") void lockNote(c.item, c.now, true);
+            }}
+          >
+            Lock note
+          </Button>
+        </div>
+      </Modal>
+      <Modal open={!!confirm && confirm.kind !== "lock"} onClose={() => setConfirm(null)} title={confirm?.kind === "project" ? "Delete project?" : "Delete note?"}>
         <p className="text-sm text-muted">
           {confirm?.kind === "project"
             ? `“${project.name}” and all its notes and images will be deleted on every device. Secrets stay in your vault.`

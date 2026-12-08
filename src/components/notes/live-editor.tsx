@@ -2,8 +2,9 @@
 
 import { createContext, forwardRef, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
-import { Check, ChevronDown, Code2, Copy, ExternalLink, MoreHorizontal, Palette, Search, Trash2 } from "lucide-react";
-import { useCopy } from "../ui/toast";
+import { Check, ChevronDown, Code2, Copy, ExternalLink, Eye, EyeOff, Lock, LockOpen, MoreHorizontal, Palette, Search, Trash2 } from "lucide-react";
+import { useCopy, useToast } from "../ui/toast";
+import { LOCK_LABEL, hasLock, lockSpans, type LockSpan } from "@/lib/inline-lock";
 import { Favicon, hostOf, useLinkMeta } from "../link-meta";
 import { tokenize } from "@/lib/links";
 import {
@@ -92,7 +93,7 @@ function splitCode(value: string, offset: number, counter: { n: number }): (Text
     }
     let cursor = 0;
     for (const { start: pStart, text: para } of paras) {
-      const lang = detectCodeParagraph(para);
+      const lang = hasLock(para) ? null : detectCodeParagraph(para);
       if (!lang) continue;
       const trailing = text[pStart + para.length] === "\n" ? "\n" : "";
       if (pStart > cursor) out.push({ kind: "text", text: text.slice(cursor, pStart), start: base + cursor });
@@ -202,7 +203,7 @@ function LinkIcon({ href, spot }: { href: string; spot: "gutter" | "bullet" | "s
 
 function InlineLayer({ text, base }: { text: string; base: number }) {
   const { cols, caretLine, wrapped } = useContext(LineCtx);
-  const parts = text.split(/(`[^`\n]+`)/g);
+  const parts = text.split(/(`[^`\n]+`|\[\[lock:[A-Za-z0-9+/=]+\.[A-Za-z0-9+/=]+\]\])/g);
   let seen = "";
   // the bullet "- " right before a link that shows its icon there: hidden (same width, just transparent)
   const hideBullet = (value: string, next?: { type: string }) => {
@@ -220,6 +221,30 @@ function InlineLayer({ text, base }: { text: string; base: number }) {
   return (
     <>
       {parts.map((p, i) => {
+        if (p.startsWith("[[lock:") && p.endsWith("]]")) {
+          const at = base + seen.length;
+          seen += p;
+          // Same characters as the textarea (transparent), drawn as a chip; the label sits over its first characters.
+          return (
+            <span
+              key={i}
+              data-lock={at}
+              className="rounded-[6px] text-transparent shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_28%,transparent)] [-webkit-box-decoration-break:clone] [box-decoration-break:clone]"
+              style={{
+                backgroundColor: "color-mix(in srgb, var(--accent) 7%, transparent)",
+                backgroundImage: "repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in srgb, var(--accent) 11%, transparent) 5px 6.5px)",
+              }}
+            >
+              <span className="relative">
+                {p.slice(0, LOCK_LABEL)}
+                <span className="absolute inset-y-[2px] left-[2px] flex items-center gap-[5px] whitespace-nowrap rounded-[4px] bg-accent pl-[6px] pr-[7px] font-sans text-[11.5px] font-semibold tracking-[0.01em] text-on-accent">
+                  <Lock size={10.5} strokeWidth={2.75} /> Locked
+                </span>
+              </span>
+              {p.slice(LOCK_LABEL)}
+            </span>
+          );
+        }
         if (/^`[^`\n]+`$/.test(p)) {
           seen += p;
           return (
@@ -397,7 +422,13 @@ type Props = {
   wholeCode?: boolean;
   /** View only (shared notes): no typing, no block edits — links, copy and highlighting still work. */
   readOnly?: boolean;
+  /** Quick lock (lib/inline-lock.ts): seal selected text / open a locked part. Each may ask to unlock the vault
+   *  and resolves null when the user cancels. Without it, locked parts can't be opened here. */
+  locks?: { seal: (text: string) => Promise<string | null>; open: (sealed: string) => Promise<string | null>; ready?: boolean };
 };
+
+/** Ask the visible editor to lock the selected text. */
+export const lockCommand = () => window.dispatchEvent(new Event("stash:lock"));
 
 type BlockChrome = { key: number; top: number; height: number; label: string; code: string; fenced: boolean };
 type ColorChrome = { key: number; top: number; height: number; style: BlockStyle };
@@ -405,13 +436,15 @@ type ColorChrome = { key: number; top: number; height: number; style: BlockStyle
 /** Ask the visible editor to wrap the current paragraph / selection, or split the whole note into blocks. */
 export const blockCommand = (mode: "wrap" | "split") => window.dispatchEvent(new CustomEvent("stash:block", { detail: mode }));
 
-export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEditor({ value, onChange, onKeyDown, onPaste, placeholder, autoFocus, wholeCode, readOnly }, ref) {
+export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEditor({ value, onChange, onKeyDown, onPaste, placeholder, autoFocus, wholeCode, readOnly, locks }, ref) {
   const taRef = useRef<HTMLTextAreaElement>(null);
   useImperativeHandle(ref, () => taRef.current!, []);
   const wrapRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLDivElement>(null);
   const copy = useCopy();
+  const toast = useToast();
   const theme = useThemeInfo();
+  const [lockPop, setLockPop] = useState<(LockSpan & { left: number; top: number }) | null>(null);
   const [blocks, setBlocks] = useState<BlockChrome[]>([]);
   const [colors, setColors] = useState<ColorChrome[]>([]);
   const [hoverColor, setHoverColor] = useState<number | null>(null);
@@ -448,6 +481,30 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
         setRawFence(null);
         setActiveColor(null);
         return;
+      }
+      // A locked part is one unit: the caret skips over it and a selection never cuts it in half.
+      if (!wholeCode && el.value.includes("[[lock:")) {
+        const spans = lockSpans(el.value);
+        let a = el.selectionStart;
+        let b = el.selectionEnd;
+        if (a === b) {
+          const l = spans.find((x) => a > x.start && a < x.end);
+          if (l) {
+            const t = lastCaret.current >= l.end ? l.start : lastCaret.current <= l.start ? l.end : a - l.start < l.end - a ? l.start : l.end;
+            lastCaret.current = t;
+            el.setSelectionRange(t, t);
+            return;
+          }
+        } else {
+          for (const l of spans) {
+            if (a > l.start && a < l.end) a = l.start;
+            if (b > l.start && b < l.end) b = l.end;
+          }
+          if (a !== el.selectionStart || b !== el.selectionEnd) {
+            el.setSelectionRange(a, b, el.selectionDirection);
+            return;
+          }
+        }
       }
       const at = el.selectionStart;
       setCaretLine(el.value.lastIndexOf("\n", at - 1) + 1);
@@ -537,6 +594,43 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
       for (const rect of el.getClientRects()) if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return { el, rect };
     }
     return null;
+  };
+
+  const lockAt = (x: number, y: number): { el: HTMLElement; rect: DOMRect } | null => {
+    for (const el of backRef.current?.querySelectorAll<HTMLElement>("[data-lock]") ?? []) {
+      for (const rect of el.getClientRects()) if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) return { el, rect };
+    }
+    return null;
+  };
+  const openLockPop = (hit: { el: HTMLElement; rect: DOMRect }) => {
+    const at = Number(hit.el.dataset.lock);
+    const span = lockSpans(valueRef.current).find((l) => l.start === at);
+    if (!span) return;
+    const W = wrapRef.current!.getBoundingClientRect();
+    setLockPop({ ...span, left: Math.max(0, Math.min(hit.rect.left - W.left, W.width - 300)), top: hit.rect.bottom - W.top + 6 });
+  };
+
+  /** Lock the selected text: it's encrypted with the vault key and replaced by a [[lock:…]] token. */
+  const runLock = async () => {
+    const el = taRef.current;
+    if (!el || readOnly || !el.getClientRects().length) return;
+    if (!locks || wholeCode) return toast(wholeCode ? "Switch the note to Body text to lock part of it" : "Locking isn't available here", "error");
+    let a = el.selectionStart;
+    let b = el.selectionEnd;
+    const v = el.value;
+    while (a < b && /\s/.test(v[a])) a++;
+    while (b > a && /\s/.test(v[b - 1])) b--;
+    if (a === b) return toast("Select the text you want to lock first");
+    const inText = (ps: Piece[] | (Text | Code)[]): boolean =>
+      ps.some((x) => (x.kind === "text" ? a >= x.start && b <= x.start + x.text.length : x.kind === "color" ? inText(x.inner) : false));
+    if (!inText(piecesRef.current)) return toast("Only plain text can be locked — select text outside code blocks", "error");
+    const text = v.slice(a, b);
+    if (hasLock(text)) return toast("That selection already holds a locked part", "error");
+    const token = await locks.seal(text).catch(() => null);
+    if (!token) return;
+    if (taRef.current?.value.slice(a, b) !== text) return toast("The note changed — select the text again", "error");
+    applyEdits([{ from: a, to: b, text: token }], a + token.length);
+    toast("Locked — unlock your vault to see it");
   };
 
   const scheduleHide = () => {
@@ -709,6 +803,13 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
     window.addEventListener("stash:block", on);
     return () => window.removeEventListener("stash:block", on);
   }, []);
+  const lockRef = useRef(runLock);
+  lockRef.current = runLock;
+  useEffect(() => {
+    const on = () => void lockRef.current();
+    window.addEventListener("stash:lock", on);
+    return () => window.removeEventListener("stash:lock", on);
+  }, []);
   const setLang = (key: number, tag: string) => {
     const p = pieceByKey(key);
     if (!p) return;
@@ -738,7 +839,7 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
         const c = colors.find((x) => y >= x.top && y <= x.top + x.height);
         setHoverColor(c ? c.key : null);
         const hit = linkAt(e.clientX, e.clientY);
-        if (taRef.current) taRef.current.style.cursor = hit && (e.metaKey || e.ctrlKey) ? "pointer" : "text";
+        if (taRef.current) taRef.current.style.cursor = (hit && (e.metaKey || e.ctrlKey)) || lockAt(e.clientX, e.clientY) ? "pointer" : "text";
         if (!hit) return scheduleHide();
         if (hideTimer.current) clearTimeout(hideTimer.current);
         const href = hit.el.dataset.href!;
@@ -801,11 +902,35 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
             runBlockCommand("wrap");
             return;
           }
+          if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "l") {
+            e.preventDefault();
+            void runLock();
+            return;
+          }
+          // Backspace / Delete next to a locked part selects it first, so it isn't removed by accident.
+          if (!readOnly && (e.key === "Backspace" || e.key === "Delete") && !e.altKey && !e.metaKey && !e.ctrlKey) {
+            const el = e.currentTarget;
+            if (el.selectionStart === el.selectionEnd) {
+              const at = el.selectionStart;
+              const l = lockSpans(el.value).find((x) => (e.key === "Backspace" ? x.end === at : x.start === at));
+              if (l) {
+                e.preventDefault();
+                el.setSelectionRange(l.start, l.end);
+                return;
+              }
+            }
+          }
           if (!readOnly && blockDeleteKey(e)) return;
           onKeyDown?.(e);
         }}
         onPaste={onPaste}
         onMouseDown={(e) => {
+          const lk = lockAt(e.clientX, e.clientY);
+          if (lk) {
+            e.preventDefault();
+            openLockPop(lk);
+            return;
+          }
           if (!(e.metaKey || e.ctrlKey)) return;
           const hit = linkAt(e.clientX, e.clientY);
           if (hit) {
@@ -872,6 +997,25 @@ export const LiveEditor = forwardRef<HTMLTextAreaElement, Props>(function LiveEd
             />
           );
         })}
+
+      {lockPop && (
+        <LockCard
+          key={lockPop.start}
+          span={lockPop}
+          style={{ left: lockPop.left, top: lockPop.top }}
+          open={locks?.open}
+          ready={!!locks?.ready}
+          readOnly={readOnly}
+          onClose={() => setLockPop(null)}
+          onRemove={(text) => {
+            setLockPop(null);
+            const cur = lockSpans(valueRef.current).find((l) => l.sealed === lockPop.sealed);
+            if (!cur) return;
+            taRef.current?.focus();
+            setTimeout(() => applyEdits([{ from: cur.start, to: cur.end, text }], cur.start + text.length), 0);
+          }}
+        />
+      )}
 
       {hover && <LinkCard href={hover.href} style={{ left: hover.left, top: hover.top }} onEnter={() => hideTimer.current && clearTimeout(hideTimer.current)} onLeave={scheduleHide} />}
     </div>
@@ -1174,6 +1318,161 @@ function LinkCard({ href, style, onEnter, onLeave }: { href: string; style: Reac
       >
         {copied ? <Check size={13} /> : <Copy size={13} />}
       </button>
+    </div>
+  );
+}
+
+/** Popover for a locked part: show (hides itself after 30 s), copy, or remove the lock. */
+function LockCard({
+  span,
+  style,
+  open,
+  ready,
+  readOnly,
+  onClose,
+  onRemove,
+}: {
+  span: LockSpan;
+  style: React.CSSProperties;
+  open?: (sealed: string) => Promise<string | null>;
+  /** the vault is already open: show the text right away */
+  ready?: boolean;
+  readOnly?: boolean;
+  onClose: () => void;
+  onRemove: (text: string) => void;
+}) {
+  const copy = useCopy();
+  const ref = useRef<HTMLDivElement>(null);
+  const [text, setText] = useState<string | null>(null);
+  const [shown, setShown] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    const down = (e: PointerEvent) => {
+      // the unlock dialog lives in a portal: clicks there don't close this card
+      if (ref.current?.contains(e.target as Node) || (e.target as HTMLElement).closest?.('[role="dialog"]')) return;
+      onClose();
+    };
+    const key = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("pointerdown", down);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", down);
+      document.removeEventListener("keydown", key);
+    };
+  }, [onClose]);
+  useEffect(() => {
+    if (!shown) return;
+    const t = setTimeout(() => {
+      setShown(false);
+      setText(null);
+    }, 30_000);
+    return () => clearTimeout(t);
+  }, [shown]);
+
+  const get = async (): Promise<string | null> => {
+    if (text !== null) return text;
+    if (!open) {
+      setError("Locked by the note's owner — it can only be opened from their account.");
+      return null;
+    }
+    setBusy(true);
+    setError("");
+    try {
+      return await open(span.sealed);
+    } catch {
+      setError("Can't open this part with your vault key — it was locked by another account.");
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Once the vault is open (unlocked once on this page), clicking a locked part shows it straight away.
+  const autoShown = useRef(false);
+  useEffect(() => {
+    if (!ready || !open || autoShown.current) return;
+    autoShown.current = true;
+    open(span.sealed)
+      .then((t) => {
+        if (t === null) return;
+        setText(t);
+        setShown(true);
+      })
+      .catch(() => setError("Can't open this part with your vault key — it was locked by another account."));
+  }, [ready, open, span.sealed]);
+
+  const btn =
+    "flex h-8 items-center justify-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium transition disabled:opacity-50";
+  return (
+    <div
+      ref={ref}
+      style={style}
+      className="glass-strong animate-pop absolute z-30 w-[320px] max-w-full overflow-hidden rounded-[16px] font-sans shadow-[0_18px_40px_-12px_rgb(0_0_0/0.25)]"
+      onMouseDown={(e) => e.stopPropagation()}
+    >
+      <div className="flex items-center gap-2.5 px-3.5 pb-2.5 pt-3">
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[10px] bg-accent text-on-accent">
+          {shown ? <LockOpen size={15} strokeWidth={2.4} /> : <Lock size={15} strokeWidth={2.4} />}
+        </span>
+        <div className="min-w-0 leading-tight">
+          <div className="text-[13.5px] font-semibold">Locked text</div>
+          <div className="text-[11.5px] text-faint">{shown ? "Hides again in 30 seconds" : "Encrypted with your vault key"}</div>
+        </div>
+      </div>
+      <div className="px-3.5">
+        {shown && text !== null ? (
+          <pre className="scroll-thin max-h-48 select-text overflow-auto whitespace-pre-wrap break-words rounded-[10px] border border-line bg-panel px-3 py-2.5 font-mono text-[13px] leading-relaxed text-fg">{text}</pre>
+        ) : (
+          <div className="relative overflow-hidden rounded-[10px] border border-dashed border-accent/35 bg-accent/[0.05] px-3 py-2.5">
+            <div className="select-none font-mono text-[13px] tracking-[0.25em] text-accent/50">••••••••••••••</div>
+            {error && <p className="mt-1.5 text-[12px] leading-snug text-danger">{error}</p>}
+          </div>
+        )}
+      </div>
+      <div className="mt-3 flex items-center gap-1.5 border-t border-line bg-fg/[0.02] px-2.5 py-2">
+        <button
+          className={clsx(btn, "bg-accent text-on-accent hover:opacity-90")}
+          disabled={busy}
+          onClick={async () => {
+            if (shown) {
+              setShown(false);
+              setText(null);
+              return;
+            }
+            const t = await get();
+            if (t !== null) {
+              setText(t);
+              setShown(true);
+            }
+          }}
+        >
+          {shown ? <EyeOff size={14} /> : <Eye size={14} />} {busy ? "Unlocking…" : shown ? "Hide" : "Show"}
+        </button>
+        <button
+          className={clsx(btn, "text-muted hover:bg-fg/[0.07] hover:text-fg")}
+          disabled={busy}
+          onClick={async () => {
+            const t = await get();
+            if (t !== null) copy(t, "Copied");
+          }}
+        >
+          <Copy size={14} /> Copy
+        </button>
+        {!readOnly && open && (
+          <button
+            className={clsx(btn, "ml-auto text-muted hover:bg-fg/[0.07] hover:text-fg")}
+            disabled={busy}
+            onClick={async () => {
+              const t = await get();
+              if (t !== null) onRemove(t);
+            }}
+          >
+            <LockOpen size={14} /> Remove lock
+          </button>
+        )}
+      </div>
     </div>
   );
 }

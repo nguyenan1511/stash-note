@@ -12,10 +12,14 @@ import { ToolButton } from "./note-list";
 import { longDate, noteTitle, type NoteRef } from "./model";
 import { isUrlLike, safeHref } from "@/lib/parse";
 import { Favicon, useLinkMeta } from "../link-meta";
-import { LiveEditor, blockCommand } from "./live-editor";
+import { LiveEditor, blockCommand, lockCommand } from "./live-editor";
+import { useVaultGate } from "./vault-gate";
+import { maskLocks, openLock, sealLock } from "@/lib/inline-lock";
 import { toggleUiPref } from "@/lib/ui-prefs";
 import { stripBlockMarkers } from "@/lib/blocks";
-import { secretKind, type Item, type VaultEntry } from "@/lib/api";
+import { api, secretKind, type Item, type Secret, type VaultEntry } from "@/lib/api";
+import { encryptJson } from "@/lib/crypto";
+import { mutate } from "swr";
 import { FileImg, FileLink } from "../file-img";
 
 type Props = {
@@ -31,7 +35,13 @@ type Props = {
   onEditSecret: (entry: VaultEntry) => void;
   onAutoClean: (item: Item) => void;
   onShare: (item: Item) => void;
+  /** Move the whole note into the vault as a locked note (latest title + text, already saved). */
+  onLockNote: (item: Item, now: { label: string; content: string }) => void;
+  /** Move a locked note back to an ordinary note. */
+  onUnlockNote: (entry: VaultEntry) => void;
 };
+
+type EditorApi = { flush: () => Promise<void>; current: () => { label: string; content: string } };
 
 export function NoteDetail(p: Props) {
   const { note } = p;
@@ -40,6 +50,8 @@ export function NoteDetail(p: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [formatMenu, setFormatMenu] = useState(false);
   const [blockMenu, setBlockMenu] = useState(false);
+  const [lockMenu, setLockMenu] = useState(false);
+  const editorApi = useRef<EditorApi | null>(null);
   const item = note?.kind === "item" ? note.item : null;
   // Each note opens at its top (otherwise it inherits the previous note's scroll offset).
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -116,7 +128,33 @@ export function NoteDetail(p: Props) {
               </ToolButton>
             )}
             {item && item.type !== "image" && (
-              <ToolButton label="Copy content" onClick={() => copy(stripBlockMarkers(item.content))}>
+              <div className="relative">
+                <ToolButton label="Lock" onClick={() => setLockMenu((m) => !m)} active={item.content.includes("[[lock:")}>
+                  <Lock size={17} />
+                </ToolButton>
+                <Popover open={lockMenu} onClose={() => setLockMenu(false)} className="right-0 top-10 w-72">
+                  {item.type !== "code" && (
+                    <MenuItem icon={Lock} onClick={() => { setLockMenu(false); lockCommand(); }}>
+                      <span className="flex w-full items-center justify-between">Lock selected text <kbd className="text-[11px] text-faint">⌘⇧L</kbd></span>
+                    </MenuItem>
+                  )}
+                  <MenuItem
+                    icon={KeyRound}
+                    onClick={async () => {
+                      setLockMenu(false);
+                      const api = editorApi.current;
+                      await api?.flush();
+                      p.onLockNote(item, api?.current() ?? { label: item.label, content: item.content });
+                    }}
+                  >
+                    Lock whole note
+                  </MenuItem>
+                  <p className="px-2.5 pb-1.5 pt-1 text-[11.5px] leading-snug text-faint">Locked text stays hidden until you unlock with your password or Touch ID. Click it to show, copy or unlock.</p>
+                </Popover>
+              </div>
+            )}
+            {item && item.type !== "image" && (
+              <ToolButton label="Copy content" onClick={() => copy(maskLocks(stripBlockMarkers(item.content)))}>
                 <Copy size={17} />
               </ToolButton>
             )}
@@ -162,9 +200,9 @@ export function NoteDetail(p: Props) {
             </div>
           </div>
         ) : note.kind === "secret" ? (
-          <SecretView key={note.id} note={note} onEdit={p.onEditSecret} />
+          <SecretView key={note.id} note={note} onEdit={p.onEditSecret} onUnlockNote={p.onUnlockNote} />
         ) : (
-          <ItemEditor key={note.id} item={note.item} sections={p.sections} fresh={p.fresh} onSave={p.onSave} onAttach={p.onAttach} />
+          <ItemEditor key={note.id} item={note.item} sections={p.sections} fresh={p.fresh} onSave={p.onSave} onAttach={p.onAttach} apiRef={editorApi} />
         )}
       </div>
     </div>
@@ -179,12 +217,14 @@ function ItemEditor({
   fresh,
   onSave,
   onAttach,
+  apiRef,
 }: {
   item: Item;
   sections: string[];
   fresh: boolean;
   onSave: (item: Item, patch: Partial<Item>) => Promise<void>;
   onAttach: (files: File[]) => void;
+  apiRef: React.MutableRefObject<EditorApi | null>;
 }) {
   const [label, setLabel] = useState(item.label);
   const [content, setContent] = useState(item.content);
@@ -214,6 +254,33 @@ function ItemEditor({
 
   // Flush unsaved edits when switching notes or leaving the page.
   useEffect(() => () => void flush(), [flush]);
+
+  const latest = useRef({ label, content });
+  latest.current = { label, content };
+  useEffect(() => {
+    apiRef.current = { flush, current: () => latest.current };
+    return () => {
+      apiRef.current = null;
+    };
+  }, [apiRef, flush]);
+
+  // Quick lock: may ask to unlock the vault first.
+  const { need, gate, unlocked } = useVaultGate("Unlock to lock text");
+  const locks = useMemo(
+    () => ({
+      seal: async (text: string) => {
+        const k = await need();
+        return k ? sealLock(k, text) : null;
+      },
+      // Unlocking once opens every locked part (and locked note) until the page is reloaded or the vault locks.
+      open: async (sealed: string) => {
+        const k = await need({ title: "Show locked text", text: "Enter your account password to see what's locked here." });
+        return k ? openLock(k, sealed) : null;
+      },
+      ready: unlocked,
+    }),
+    [need, unlocked],
+  );
 
   const onContent = (v: string) => {
     setContent(v);
@@ -284,6 +351,7 @@ function ItemEditor({
             onChange={onContent}
             onKeyDown={codeKeys}
             wholeCode={item.type === "code"}
+            locks={locks}
             onPaste={(e) => {
               const files = Array.from(e.clipboardData.files).filter((f) => f.type.startsWith("image/"));
               if (files.length) {
@@ -298,6 +366,7 @@ function ItemEditor({
               <Bookmark href={href} />
             </div>
           )}
+          {gate}
         </>
       )}
     </article>
@@ -378,7 +447,7 @@ function Bookmark({ href }: { href: string }) {
 
 /* ---------------- Secret (locked note) ---------------- */
 
-function SecretView({ note, onEdit }: { note: Extract<NoteRef, { kind: "secret" }>; onEdit: (e: VaultEntry) => void }) {
+function SecretView({ note, onEdit, onUnlockNote }: { note: Extract<NoteRef, { kind: "secret" }>; onEdit: (e: VaultEntry) => void; onUnlockNote: (e: VaultEntry) => void }) {
   const { unlock } = useVault();
   const copy = useCopy();
   const [pw, setPw] = useState("");
@@ -451,6 +520,8 @@ function SecretView({ note, onEdit }: { note: Extract<NoteRef, { kind: "secret" 
       </div>
     ) : null;
 
+  if (secretKind(e) === "note") return <LockedNoteEditor entry={e} onUnlockNote={onUnlockNote} />;
+
   return (
     <article className="px-4 pb-10 pt-2.5 md:px-5">
       <div className="mb-2 flex items-center justify-center gap-1.5 text-[11.5px] text-faint">
@@ -462,32 +533,106 @@ function SecretView({ note, onEdit }: { note: Extract<NoteRef, { kind: "secret" 
           <Pencil size={14} /> Edit
         </Button>
       </div>
-      {secretKind(e) === "note" ? (
-        // Secure note: masked until revealed (auto-hides after 20s), copyable.
-        <div className="mt-4">
-          <div className="mb-2 flex items-center gap-1">
-            <span className="text-[13px] text-faint">Secure note</span>
-            <button onClick={() => setReveal((r) => !r)} className="ml-auto flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] text-muted hover:bg-fg/[0.06] hover:text-fg">
-              {reveal ? <EyeOff size={14} /> : <Eye size={14} />} {reveal ? "Hide" : "Show"}
-            </button>
-            <button onClick={() => copy(e.notes, "Note copied")} className="flex h-8 items-center gap-1.5 rounded-full px-3 text-[13px] text-muted hover:bg-fg/[0.06] hover:text-fg">
-              <Copy size={14} /> Copy
-            </button>
-          </div>
-          <pre className={clsx("whitespace-pre-wrap break-words rounded-[10px] bg-fg/[0.04] p-4 font-mono text-[14px] leading-relaxed transition", !reveal && "select-none blur-[6px]")}>
-            {e.notes || " "}
-          </pre>
-        </div>
-      ) : (
-        <>
-          <div className="mt-4">
-            {field("Username", e.username, { mono: true })}
-            {field("Password", e.password, { secret: true, mono: true })}
-            {field("Website", e.url)}
-          </div>
-          {e.notes && <p className="mt-4 whitespace-pre-wrap text-[16px] leading-relaxed text-muted">{e.notes}</p>}
-        </>
-      )}
+      <div className="mt-4">
+        {field("Username", e.username, { mono: true })}
+        {field("Password", e.password, { secret: true, mono: true })}
+        {field("Website", e.url)}
+      </div>
+      {e.notes && <p className="mt-4 whitespace-pre-wrap text-[16px] leading-relaxed text-muted">{e.notes}</p>}
+    </article>
+  );
+}
+
+/**
+ * A locked note, once the vault is open: edited right here like any note (title + live editor), autosaved — each
+ * save encrypts the whole note again with the vault key. Closing the vault (Lock now / 15 min idle) hides it again.
+ */
+function LockedNoteEditor({ entry, onUnlockNote }: { entry: VaultEntry; onUnlockNote: (e: VaultEntry) => void }) {
+  const { key } = useVault();
+  const copy = useCopy();
+  const [title, setTitle] = useState(entry.title);
+  const [content, setContent] = useState(entry.notes);
+  const [status, setStatus] = useState<"" | "saving" | "saved" | "error">("");
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pending = useRef<{ title: string; notes: string } | null>(null);
+  // the last open vault key: an edit typed just before the vault closes is still saved
+  const keyRef = useRef(key);
+  if (key) keyRef.current = key;
+
+  const flush = useCallback(async () => {
+    if (timer.current) clearTimeout(timer.current);
+    const next = pending.current;
+    pending.current = null;
+    const k = keyRef.current;
+    if (!next || !k) return;
+    setStatus("saving");
+    try {
+      const payload: Secret = { kind: "note", title: next.title.trim() || "Locked note", username: "", password: "", url: "", notes: next.notes };
+      await api(`/api/vault/${entry.id}`, { method: "PATCH", json: { data: await encryptJson(k, payload) } });
+      setStatus("saved");
+      mutate("/api/vault");
+    } catch {
+      setStatus("error");
+    }
+  }, [entry.id]);
+  useEffect(() => () => void flush(), [flush]);
+
+  const queue = (t: string, n: string) => {
+    pending.current = { title: t, notes: n };
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(flush, 700);
+  };
+
+  return (
+    <article className="px-4 pb-10 pt-2.5 md:px-5">
+      <div className="mb-2 flex items-center justify-center gap-1.5 text-[11.5px] text-faint">
+        <span className="flex items-center gap-1 rounded-full bg-accent/[0.1] px-2 py-0.5 font-medium text-accent">
+          <Lock size={11} strokeWidth={2.5} /> Locked note
+        </span>
+        <span>{longDate(entry.updatedAt)} · end-to-end encrypted</span>
+        {status && <span className={clsx(status === "error" && "text-danger")}>· {status === "saving" ? "Saving…" : status === "saved" ? "Saved" : "Couldn't save"}</span>}
+      </div>
+      <div className="flex items-start gap-1">
+        <input
+          value={title}
+          onChange={(ev) => {
+            setTitle(ev.target.value);
+            queue(ev.target.value, content);
+          }}
+          onKeyDown={(ev) => {
+            if (ev.key === "Enter") {
+              ev.preventDefault();
+              bodyRef.current?.focus();
+            }
+          }}
+          placeholder="Title"
+          className="min-w-0 flex-1 bg-transparent text-[22px] font-bold leading-tight tracking-[-0.02em] outline-none placeholder:text-fg/25"
+        />
+        <button onClick={() => copy(content, "Note copied")} className="flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] text-muted hover:bg-fg/[0.06] hover:text-fg">
+          <Copy size={14} /> Copy
+        </button>
+        <button
+          onClick={async () => {
+            await flush();
+            onUnlockNote({ ...entry, title: title.trim() || entry.title, notes: content });
+          }}
+          title="Turn it back into an ordinary note"
+          className="flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[13px] text-muted hover:bg-fg/[0.06] hover:text-fg"
+        >
+          <LockOpen size={14} /> Remove lock
+        </button>
+      </div>
+      <LiveEditor
+        ref={bodyRef}
+        value={content}
+        onChange={(v) => {
+          setContent(v);
+          queue(title, v);
+        }}
+        onKeyDown={codeKeys}
+        placeholder="Write something only you can read…"
+      />
     </article>
   );
 }

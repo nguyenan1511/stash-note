@@ -44,7 +44,7 @@ export function useVaultEntries() {
   return { entries, records: records ?? [], loading: isLoading || (!!data && !entries), locked: !key };
 }
 
-export function UnlockCard({ compact }: { compact?: boolean }) {
+export function UnlockCard({ compact, heading }: { compact?: boolean; heading?: string }) {
   const { unlock } = useVault();
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState(false);
@@ -74,7 +74,7 @@ export function UnlockCard({ compact }: { compact?: boolean }) {
           <Lock size={24} />
         </div>
       )}
-      <h3 className={compact ? "font-semibold" : "text-[21px] font-semibold tracking-[-0.02em]"}>{compact ? "Secrets are locked" : "Your vault is locked"}</h3>
+      <h3 className={compact ? "font-semibold" : "text-[21px] font-semibold tracking-[-0.02em]"}>{heading ?? (compact ? "Secrets are locked" : "Your vault is locked")}</h3>
       <p className="mx-auto mt-1 max-w-xs text-sm text-muted">Enter your account password to decrypt on this device.</p>
       <div className={clsx("mt-4 flex gap-2", !compact && "flex-col")}>
         <Input type="password" autoComplete="current-password" required value={pw} onChange={(e) => setPw(e.target.value)} placeholder="Password" autoFocus={!compact} />
