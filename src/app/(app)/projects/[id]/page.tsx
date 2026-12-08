@@ -17,6 +17,7 @@ import { SketchMindmap } from "@/components/project/sketch-mindmap";
 import { AutoCleanDialog } from "@/components/notes/auto-clean-dialog";
 import { ShareDialog } from "@/components/notes/share-dialog";
 import { NoteList } from "@/components/notes/note-list";
+import { LinkPanel } from "@/components/links/link-list";
 import { NoteDetail } from "@/components/notes/note-detail";
 import { buildNotes, noteTitle, secretRef, type GroupBy, type NoteRef } from "@/components/notes/model";
 import { api, type Item, type Project, type Secret, type VaultEntry } from "@/lib/api";
@@ -132,6 +133,9 @@ function Workspace() {
       }),
     [notes, tab],
   );
+  const links = useMemo(() => items.filter((i) => i.type === "link"), [items]);
+  // in the All tab the links are one "Links" entry (opens the link list on the right), not separate notes
+  const listNotes = useMemo(() => (tab === "all" ? shown.filter((n) => !(n.kind === "item" && n.item.type === "link")) : shown), [shown, tab]);
   const counts = {
     all: notes.length,
     link: items.filter((i) => i.type === "link").length,
@@ -142,6 +146,7 @@ function Workspace() {
   };
 
   const selectedId = search.get("n");
+  const linksOpen = selectedId === "links";
   const selected = notes.find((n) => n.id === selectedId) ?? null;
 
   const select = useCallback(
@@ -162,8 +167,11 @@ function Workspace() {
 
   // Desktop behaves like Notes: something is always selected.
   useEffect(() => {
-    if (tab !== "tasks" && desktop && project && !selected && shown.length) select(shown[0].id);
-  }, [tab, desktop, project, selected, shown, select]);
+    // links open in the browser, not in the editor: start on the first note that isn't one
+    if (tab === "tasks" || tab === "link" || !desktop || !project || selected || linksOpen) return;
+    const first = shown.find((n) => !(n.kind === "item" && n.item.type === "link"));
+    if (first) select(first.id);
+  }, [tab, desktop, project, selected, linksOpen, shown, select]);
 
   // Notes discards a brand-new note you leave empty.
   const itemsRef = useRef(items);
@@ -195,6 +203,7 @@ function Workspace() {
   const refresh = () => {
     mutate(url);
     mutate("/api/projects");
+    mutate("/api/links");
   };
 
   async function addItem(d: Draft) {
@@ -333,6 +342,9 @@ function Workspace() {
   // window's backdrop-filter would otherwise trap position:fixed inside it.
   const detailPane = (
     <section className={clsx("min-h-0", desktop ? "bg-pane" : "fixed inset-0 z-[35] bg-pane-solid pt-[env(safe-area-inset-top)]")}>
+      {linksOpen ? (
+        <LinkPanel links={links} projectId={id} onBack={() => select(null)} />
+      ) : (
       <NoteDetail
         note={selected}
         projectName={project.name}
@@ -349,6 +361,7 @@ function Workspace() {
         onLockNote={(it, now) => void lockNote(it, now)}
         onUnlockNote={(e) => void unlockNote(e)}
       />
+      )}
     </section>
   );
   const TABS: { id: Tab; label: string; icon: typeof Layers }[] = [
@@ -469,7 +482,12 @@ function Workspace() {
         />
       </Modal>
 
-      {tab === "tasks" ? (
+      {tab === "link" ? (
+        // Links tab: the link list across the whole window
+        <div className="glass min-h-[60vh] overflow-hidden rounded-[16px] md:min-h-0 md:flex-1">
+          <LinkPanel links={links} projectId={id} />
+        </div>
+      ) : tab === "tasks" ? (
         <TaskBoard
           tasks={taskData?.tasks}
           projectId={id}
@@ -481,7 +499,10 @@ function Workspace() {
       <div className="glass grid min-h-[60vh] grid-cols-[minmax(0,1fr)] overflow-hidden rounded-[16px] md:min-h-0 md:flex-1 md:grid-cols-[minmax(260px,320px)_minmax(0,1fr)] md:nolist:grid-cols-[minmax(0,1fr)]">
         <section className="min-h-0 border-line md:border-r md:nolist:hidden">
           <NoteList
-            notes={shown}
+            notes={listNotes}
+            links={tab === "all" ? links : undefined}
+            linksActive={linksOpen}
+            onOpenLinks={() => select("links")}
             selectedId={selected?.id ?? null}
             onSelect={(nid) => select(nid)}
             onCompose={compose}
@@ -493,7 +514,7 @@ function Workspace() {
       </div>
       )}
 
-      {tab !== "tasks" && !desktop && selected && createPortal(detailPane, document.body)}
+      {tab !== "tasks" && tab !== "link" && !desktop && (selected || linksOpen) && createPortal(detailPane, document.body)}
       <TaskImportDialog open={importingTasks} onClose={() => setImportingTasks(false)} projectId={id} tasks={taskData?.tasks} />
       <SharePeopleDialog
         open={sharingTasks}

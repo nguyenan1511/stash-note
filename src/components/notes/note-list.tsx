@@ -9,6 +9,7 @@ import { Favicon } from "../link-meta";
 import { safeHref } from "@/lib/parse";
 import { groupNotes, matches, notePreview, noteTitle, shortDate, type GroupBy, type NoteRef } from "./model";
 import { FileImg } from "../file-img";
+import type { Item } from "@/lib/api";
 
 export function NoteList({
   notes,
@@ -17,6 +18,9 @@ export function NoteList({
   onCompose,
   groupBy,
   onGroupBy,
+  links,
+  linksActive,
+  onOpenLinks,
 }: {
   notes: NoteRef[];
   selectedId: string | null;
@@ -24,6 +28,10 @@ export function NoteList({
   onCompose: () => void;
   groupBy: GroupBy;
   onGroupBy: (g: GroupBy) => void;
+  /** The project's links: shown as one "Links" entry that opens the link list in the right pane. */
+  links?: Item[];
+  linksActive?: boolean;
+  onOpenLinks?: () => void;
 }) {
   const [q, setQ] = useState("");
   const [menu, setMenu] = useState(false);
@@ -69,7 +77,8 @@ export function NoteList({
 
       {/* Groups */}
       <div className="scroll-thin min-h-0 flex-1 overflow-y-auto px-1.5 pb-3">
-        {groups.length === 0 && (
+        {links && onOpenLinks && !q && <LinksEntry links={links} active={!!linksActive} onClick={onOpenLinks} />}
+        {groups.length === 0 && !(links?.length && !q) && (
           <p className="px-3 py-10 text-center text-[13px] text-faint">{q ? `No results for “${q}”` : "Nothing here yet."}</p>
         )}
         {groups.map((g) => (
@@ -136,5 +145,39 @@ export function ToolButton({ label, onClick, children, active, disabled, classNa
     >
       {children}
     </button>
+  );
+}
+
+
+/** One entry for all the project's links: a small stack of their icons and the count. */
+function LinksEntry({ links, active, onClick }: { links: Item[]; active: boolean; onClick: () => void }) {
+  const icons = links.map((l) => safeHref(l.content)).filter((h): h is string => !!h).slice(0, 4);
+  return (
+    <div className="pt-2">
+      <button
+        onClick={onClick}
+        className={clsx(
+          "flex w-full items-center gap-2.5 rounded-[10px] border px-2.5 py-2 text-left transition-colors",
+          active ? "border-transparent bg-notes-sel" : "border-line bg-elevated/60 hover:bg-fg/[0.04]",
+        )}
+      >
+        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-[9px] bg-accent-soft text-accent">
+          <Link2 size={16} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[14px] font-semibold leading-snug md:text-[13.5px]">Links</span>
+          <span className="block truncate text-[12.5px] leading-snug text-faint">{links.length ? `${links.length} saved · click one to open` : "Save links here"}</span>
+        </span>
+        {icons.length > 0 && (
+          <span className="flex shrink-0 -space-x-1.5">
+            {icons.map((h, i) => (
+              <span key={i} className="grid h-6 w-6 place-items-center rounded-full border-2 border-pane-solid bg-elevated">
+                <Favicon url={h} size={12} />
+              </span>
+            ))}
+          </span>
+        )}
+      </button>
+    </div>
   );
 }

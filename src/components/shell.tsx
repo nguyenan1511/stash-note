@@ -8,7 +8,7 @@ import { usePathname, useRouter } from "next/navigation";
 import useSWR, { useSWRConfig } from "swr";
 import { projectKeys, warm } from "@/lib/nav";
 import clsx from "clsx";
-import { FolderKanban, KeyRound, ListTodo, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, X, Lock, Pin, SquareTerminal, Users, MonitorPlay } from "lucide-react";
+import { FolderKanban, KeyRound, ListTodo, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, X, Lock, Pin, SquareTerminal, Users, MonitorPlay, Link2 } from "lucide-react";
 import { toggleUiPref } from "@/lib/ui-prefs";
 import { api, type Me, type Project, type SharedNote } from "@/lib/api";
 import { isMac, matches, targetHref } from "@/lib/shortcuts";
@@ -173,6 +173,7 @@ function Sidebar({ username, rail, onSearch, onNewProject }: { username: string;
   const { data: shared } = useSWR<SharedNote[]>("/api/shared");
   const { data: sharedLists } = useSWR<unknown[]>("/api/shared/tasks");
   const { data: openTasks } = useSWR<Task[]>("/api/tasks");
+  const { data: links } = useSWR<unknown[]>("/api/links");
   const { data: mediaCount } = useSWR<{ todo: number }>("/api/media/count");
   const { cache } = useSWRConfig();
   // While the browser is idle, load the pages you're most likely to open next: pinned projects first, then the rest
@@ -263,6 +264,7 @@ function Sidebar({ username, rail, onSearch, onNewProject }: { username: string;
       <nav className="mt-3 space-y-0.5 px-2.5">
         {nav("/projects", "All projects", FolderKanban)}
         {nav("/vault", "Password vault", KeyRound, key ? undefined : <Lock size={12} className="ml-auto text-faint" />)}
+        {nav("/links", "Links", Link2, links?.length ? <span className="ml-auto text-[12px] font-normal tabular-nums text-faint">{links.length}</span> : undefined)}
         {nav(
           "/tasks",
           "Tasks",
